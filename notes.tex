@@ -1,0 +1,158 @@
+\documentclass{article}
+
+\usepackage[margin=1.0in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{minted}
+\usepackage{xcolor}
+\definecolor{nicered}{rgb}{0.5,0.,0.}
+\definecolor{nicegreen}{rgb}{0.,0.5,0.}
+\definecolor{niceblue}{rgb}{0.,0.,0.5}
+\usepackage{hyperref}
+\hypersetup{colorlinks,citecolor=nicegreen,linkcolor=nicered,urlcolor=niceblue}
+\usepackage{siunitx}
+\usepackage{bm}
+\usepackage{soul}
+\usepackage{import}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{braket}
+
+% math macros
+\newcommand{\tr}{\rm tr \,}
+\newcommand{\vv}[1]{\bm{\mathbf{#1}}}
+\newcommand{\dd}[1]{\mathrm{d}{#1}}
+\newcommand{\ddp}[1]{\partial{#1}}
+\newcommand{\mat}[1]{\hat{\vv{#1}}}
+
+\title{Lattice QCD Notes}
+
+\begin{document}
+\maketitle
+
+\section{Quantum Intro}
+\label{sec:qm-intro}
+
+Before we even get to calculations, it is porbably helpful to try and figure out what we are even interested in, in the first place. One such thing we might be interested in is the energy spectrum of a system. As a starting point, we might want to determine the first excited state of a system, or more accurately, the change in energy from the first excited state to the next.
+
+Determining this information usually involves evaluating a correlator, since we need some info about the time-dependence of the system (which is why we don't consider just a single expectation value):
+
+\begin{equation}
+  C(t) \equiv \braket{0| \hat{O}(t)\hat{O}^{\dagger}(t) |0},
+\end{equation}
+
+for some operator $\ket{O}$ (typically chosen to have the quantum numbers of the system or object of interest -- e.g., to get rest mass of proton, we pick an operator with the same quantum numbers as the proton). However, the issue we run into immediately here is that we don't really know anything about $\ket{0}$. We can instead consider some state $\braket{\chi}$, which we express as an expansion of the energy eigenstates:
+
+\begin{equation}
+  \ket{\chi} = \sum_n c_n\ket{n}, \quad c_n = \braket{n|\chi}.
+\end{equation}
+
+This state's (Euclidean) time evolution is given by:
+
+\begin{equation}
+  e^{-\hat{H}t}\ket{\chi} = \sum_n c_ne^{-E_nt}\ket{n}.
+\end{equation}
+
+If we want to isolate just the ground state, we can take the large $t$ limit, which exponentially suppresses all states other than the ground state:
+
+\begin{equation}
+  \sum_n c_ne^{-E_nt}\ket{n} \rightarrow c_0e^{-E_0t}\ket{0}.
+\end{equation}
+
+Notably, this is not normalized. It is clear, then that we can grab the expectation value of the operator $\hat{O}$ by acting with $\hat{O}$, then $\bra{\chi}e^{-\hat{H}t}$, then dividing by $\braket{\chi|e^{-2\hat{H}T}|\chi}$ to normalize:
+
+\begin{equation}
+  \braket{0|\hat{O}|0} = \lim_{t \rightarrow \text{large}} \frac{\braket{\chi|e^{-Ht}\hat{O}e^{-\hat{H}t}|\chi}}{\braket{\chi|e^{-2\hat{H}t}}|\chi}.
+\end{equation}
+
+Another issue has arisen: we now are limited to a single state $\ket{\chi}$, which is certainly unfavorable. We might then be interested in taking the trace, which is equivalent to integrating over all possible states:
+
+\begin{equation}
+  \braket{0|\hat{O}|0} = \lim_{t \rightarrow \text{large}} \frac{\tr e^{-\hat{H}t}\hat{O}e^{-\hat{H}t}}{\tr e^{-2\hat{H}t}} \equiv \lim_{T \rightarrow \text{large}} = \frac{\tr e^{-\hat{H}T}\hat{O}}{Z}
+\end{equation}
+
+where we have defined the total time $T=2t$, since due to the properties of the trace, we can move operators around. Importantly, this means that this is the only time that matters. We have sort of generated time-translation invariance for free, which is quite nice. We have also defined the QM analog to the statistical mechanics partition function
+
+\begin{equation}
+  Z = \tr e^{-HT},
+\end{equation}
+
+which provides the normalization factor. Now, let's return back to the fact we want to evaluate the correlator, not just a single expectation value. Inserting $\hat{O}^\dagger$ (creation operator of some state with some quantum numbers) at time 0 and $\hat{O}$ (annihilator of same state) at time $t$, and have it end at total time $T$, we get:
+
+\begin{equation}
+  C_T(t) = \frac{\tr e^{-\hat{H}(T-t)}\hat{O}e^{-\hat{H}t}\hat{O}}{\tr e^{-\hat{H}T}} = \frac{\sum_{n,m}e^{-E_n(T-t)}e^{-E_mt}|\braket{m|\hat{O}|n}|^2}{\sum_ne^{-E_nT}}.
+\end{equation}
+
+Taking again the large $T$ limit, the $n=0$ state gets filtered out, and the single leading term in the partition function cancels the corresponding term in the numerator, producing a series in $m$:
+
+\begin{equation}
+  C(t) = \sum_m |\braket{m|\hat{O}|0}|^2e^{-(E_m-E_0)t}.
+\end{equation}
+
+Here is where we can recognize the important of the operator $\hat{O}$ we choose for the system of interest. The factors $|\braket{m|\hat{O}|0}|^2$ are called \textit{overlap factors}, and we can see that if we choose $\hat{O}$ to filter out certain $m$ states, we can ``filter'' out parts of the energy spectrum that we are interested in. Our next step is to take $t$ large too, but it must remain much smaller than the total time $t$ (which makes sense). This will isolate the first excited state:
+
+\begin{equation}
+  C(t) \rightarrow |\braket{1|\hat{O}|0}|^2e^{-\Delta{E}t}, \quad \Delta{E} = E_1-E_0.
+\end{equation}
+
+The last connection here is that the trace is basis-independent, and can be evaluated in whatever best suits your system. For us, that will be the path integral, as we will very shortly see. If we choose our basis as the field eigenstates $\ket{\phi}$, then insert $N$ infinitesimal Hamiltonian operators and identity relations, we arrive at the path integral representation of the trace:
+
+\begin{equation}
+  C_T(t) = \frac{\int\mathcal{D}\phi \, \hat{O}[\phi(t)]\hat{O}^{\dagger}[\phi(0)]e^{-S_{\mathrm{E}}[\phi]}}{\int\mathcal{D}\phi \, e^{-S_{\mathrm{E}}[\phi]}}.
+\end{equation}
+
+The general result, then is that if we want to find the expectation value of any generic operator (which can itself be several operators) $\hat{\Gamma}[\phi]$, we find
+
+\begin{equation}
+  C_T(t) = \frac{\int\mathcal{D}\phi \, \hat{\Gamma}[\phi] e^{-S_{\mathrm{E}}[\phi]}}{\int\mathcal{D}\phi \, e^{-S_{\mathrm{E}}[\phi]}}.
+\end{equation}
+
+This is why we formulated this in terms of path integrals: we can interpret the above equation as a weighted average of $\hat{\Gamma}$ over all possible paths, with probability density $P[\phi] = e^{-S_E[\phi]}$. Assuming we have some large set of paths distributed in this way, then we can approximate
+
+\begin{equation}
+  C(t) \approx \frac{1}{N_{\mathrm{cf}}}\sum_i \hat{\Gamma}[\phi].
+  \label{eq:weighted-sum}
+\end{equation}
+
+\section{Computational Details}
+\label{sec:computational-details}
+We now discuss some computational details to actually evaluate Eq.~\eqref{eq:weighted-sum}. We shall begin in standard QM language first (i.e. with $x$ instead of $\phi$), and do a toy example to demonstrate everything works fairly well. As discussed before, we want to generate $N_{cf}$ configurations or paths, where a path is given as, in 1D:
+
+\begin{equation}
+  x^{(\alpha)} \equiv \set{x_0^{(\alpha)} \ x_1^{(\alpha)} \ \ldots \ x_{N-1}^{(\alpha)}}, \quad \alpha=1,2,\ldots,N_{\mathrm{cf}}.
+\end{equation}
+
+These paths should be generated such that the probability of obtaining a path $x^{(\alpha)}$ is $P[x^{(\alpha)}] = e^{-S[x^{(\alpha)}]}$ (we have dropped the Euclidean subscript from now on). We have also defined these on a time grid of size $N$, where
+
+\begin{equation}
+  t_j = t_i + ja, \quad j=0,1,\ldots,N,
+\end{equation}
+
+with $a$ being the grid spacing:
+
+\begin{equation}
+  a = \frac{t_f-t_i}{N}
+\end{equation}
+
+Note that we do not include an $x_N^{(\alpha)}$ in the configuration, since we are considering periodic boundary conditions, i.e. $x_0 = x_N \equiv x$.
+
+\subsection{Generating the Configurations}
+\label{sec:generating-configurations}
+Generating the configurations according to $e^{-S[x]}$ is a bit involved. The best way to do it is to utilize the Metropolis algorithm. Here, we start with some arbitrary initial path $x^{(0)}$, and progressively modify it with the correct prescription to retain the correct probability density, to produce the next random path $x^{(1)}$. This is then repeated until we have enough paths.
+
+For a given path, we update the $x_j$ point by doing the following:
+
+\begin{itemize}
+\item Generate a random number $\zeta$ with uniform probability between some acceptance parameter $-\epsilon$ and $\epsilon$.
+\item Propose a change $x_j \rightarrow x_j + \zeta$ and compute the change in the action $\Delta{S}$ with this proposed change.
+\item If $\Delta{S}<0$, accept the proposal.
+\item Otherwise, generate a new random number $\eta$ with uniform probability between 0 and 1. Accept the proposal if $e^{-\Delta{S}} < \eta$, otherwise reject the proposal.
+\end{itemize}
+
+This is done for all grid points in the path. It is of computational benefit to note that the action is local, and one need only compute a couple of terms specifically related to $x_j$ to determine $\Delta{S}$, rather than all terms in the sum over all lattice sites.
+
+The last thing before we describe the full prescription for a Monte Carlo calculation of $\Gamma[x]$ is the fact that successive paths will be quite statistically correlated. Particular tuning of the acceptance parameter $\epsilon$ can help (too small will lead to most changes being accepted, but with a very small change in the paths, whereas a larger parameter will lead to most proposals being rejected, leading again to overall very small changes in the paths), but there will still be correlations. What we do, then, is compute path changes some $N_{\mathrm{cor}}$ times before actually calculating $\Gamma[x]$, in order to ensure that the paths on which the function is calculated are statistically independent. Further, at the start of the simulation, it is not really feasible to generate by hand a perfect path that is representative of a real quantum system. So, we choose some arbitrary one, say all zeros, then ``thermalize'' it by computing some fairly large number of configurations before beginning the real procedure, say $5N_{\mathrm{cor}}$ to $10N_{\mathrm{cor}}$.
+
+\end{document}
