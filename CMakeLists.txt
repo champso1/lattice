@@ -3,9 +3,13 @@ project(lattice)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 
-find_package(GSL REQUIRED)
-
-add_executable(lattice lattice.cpp)
+add_library(lattice)
+target_sources(lattice PRIVATE lattice.cpp)
+target_sources(lattice PUBLIC
+  FILE_SET lattice_headers
+  TYPE HEADERS
+  BASE_DIRS ${PROJECT_SOURCE_DIR}
+  FILES lattice.hpp)
 
 if (UNIX)
   set(CMAKE_EXPORT_COMPILE_COMMANDS on)
@@ -14,8 +18,22 @@ else()
   target_compile_options(lattice PRIVATE /W4)
 endif()
 
+find_package(GSL REQUIRED)
 target_include_directories(lattice PRIVATE ${GSL_INCLUDE_DIRS})
 target_link_libraries(lattice PRIVATE ${GSL_LIBRARIES})
+
+if (UNIX)
+  find_package(TBB REQUIRED)
+  target_link_libraries(lattice PRIVATE TBB::tbb)
+endif()
+
+find_package(Eigen3 REQUIRED)
+target_link_libraries(lattice PUBLIC Eigen3::Eigen)
+
+add_executable(main main.cpp)
+target_link_libraries(main PRIVATE lattice)
+target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})
+
 
 function(lattice_copy_to_build_dir base)
   foreach(file IN LISTS ARGN)
