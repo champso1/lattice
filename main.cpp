@@ -6,6 +6,7 @@ using namespace lattice;
 #include <iomanip>
 #include <ranges>
 #include <iostream>
+#include <print>
 namespace rv = std::views;
 
 template <typename TCallableG, typename TCallableS>
@@ -13,14 +14,11 @@ static void simulate(TCallableG&& G, TCallableS&& S);
 
 int main()
 {
-	// simulate(compute_G, S1);
+	dvec W = mcaverage_gluon(wilson_loop);
+    double W_mean = row_mean(W);
+	double W_std = row_std(W);
 
-	auto lam = gellMann();
-	Mat3 U1 = random_su3_exp(0.3, lam);
-    Mat3 U2 = random_su3_haar();
-
-	std::cout << "U1 from SU(3) exp:\n"  << U1 << '\n';
-	std::cout << "U2 from harr thing:\n" << U2 << '\n';
+	std::print("average for a x a wilson loops: {} +- {}\n", W_mean, W_std);
 }
 
 

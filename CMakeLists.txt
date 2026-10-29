@@ -30,6 +30,15 @@ endif()
 find_package(Eigen3 REQUIRED)
 target_link_libraries(lattice PUBLIC Eigen3::Eigen)
 
+option(LATTICE_ENABLE_TESTING "Use Catch2 to build some tests" OFF)
+if (LATTICE_ENABLE_TESTING)
+  find_package(Catch2 3 REQUIRED)
+  
+  add_executable(test test.cpp)
+  target_include_directories(test PRIVATE ${PROJECT_SOURCE_DIR} ${GSL_INCLUDE_DIRS})
+  target_link_libraries(test PRIVATE lattice ${GSL_LIBRARIES} TBB::tbb Eigen3::Eigen Catch2::Catch2WithMain)
+endif()
+
 add_executable(main main.cpp)
 target_link_libraries(main PRIVATE lattice)
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})
@@ -45,7 +54,7 @@ file(GLOB resources CONFIGURE_DEPENDS ./*.gplt)
 lattice_copy_to_build_dir(${CMAKE_CURRENT_SOURCE_DIR} ${resources})
 
 
-option(LATTICE_BUILD_NOTES "Build notes document with latex")
+option(LATTICE_BUILD_NOTES "Build notes document with latex" OFF)
 if (LATTICE_BUILD_NOTES)
   include(UseLATEX.cmake)
   find_package(LATEX COMPONENTS PDFLATEX)

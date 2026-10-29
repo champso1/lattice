@@ -1,12 +1,53 @@
 #include "lattice.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <execution>
+#include <random>
 #include <ranges>
+#include <stdexcept>
 namespace rv = std::views;
 
 namespace lattice
 {
+	namespace
+	{
+		Mat3vec random_matrices{};
+	}
+
+	void log_iterations(size_t val, size_t end, std::string_view name)
+	{
+	    double ratio = static_cast<double>(val)/static_cast<double>(end);
+		int num_blocks = static_cast<int>(ratio*50.0);
+		std::string blocks{};
+		for (int i=0; i<num_blocks; ++i)
+			blocks += loading_block;
+
+		std::string all_text = std::format("\r{}: Iteration {:0>2}/{} ({: >3}%) [{: <50}]",
+			name,
+			val, end, static_cast<size_t>(ratio*100.0),
+			blocks);
+		std::cout << all_text << std::flush;
+	}
+
+
+	double row_mean(dvec const& v)
+	{
+		double m = 0.0;
+		for (double _v : v)
+			m += _v;
+		return m/v.size();
+	}
+	
+	double row_std(dvec const& v)
+	{
+		double m = row_mean(v);
+		double var = 0.0;
+		for (size_t i=0; i<v.size(); ++i)
+			var += power<2>(v[i] - m);
+		return std::sqrt(var/v.size());
+	}
+	
 
 	// computes the mean over the columns of a 2D array, similar to np.mean(G, axis=0)
 	dvec column_mean(dvec2 const& G) {
@@ -106,7 +147,7 @@ namespace lattice
 	}
 	
 
-	std::array<Mat3, 8> gellMann() {
+	constexpr std::array<Mat3, 8> gell_mann() {
 		
 		const cd I(0, 1);
 		std::array<Mat3, 8> l;
@@ -130,9 +171,8 @@ namespace lattice
 		return l;
 	}
 
-	Mat3 random_su3_exp(double eps, std::array<Mat3, 8> const& lam)
+	Mat3 random_su3(double eps, std::array<Mat3, 8> const& lam)
 	{
-		std::normal_distribution<double> gauss(0.0, 1.0);
 		Mat3 H = Mat3::Zero();
 		for (int a=0; a<8; ++a) {
 			H += eps*gen_rand_normal()*0.5*lam[a];
@@ -145,28 +185,99 @@ namespace lattice
 			phase(k) = std::exp(cd(0, es.eigenvalues()(k)));
 		return es.eigenvectors() * phase.asDiagonal() * es.eigenvectors().adjoint();
 	}
-	
-	Mat3 random_su3_haar()
+
+
+	void generate_su3_matrices()
 	{
-		std::normal_distribution<double> gauss(0.0, 1.0);
-		Mat3 A;
-		for (int i=0; i<3; ++i)
-			for (int j=0; j<3; ++j)
-				A(i,j) = cd(gen_rand_normal(), gen_rand_normal());
-
-		Eigen::HouseholderQR<Mat3> qr(A);
-		Mat3 Q = qr.householderQ();
-		Mat3 R = qr.matrixQR().triangularView<Eigen::Upper>();
-
-		// Fix phases so the result is Haar on U(3)
-		for (int j=0; j<3; ++j) {
-			cd d = R(j,j);
-			Q.col(j) *= d / std::abs(d);
+		auto lam = gell_mann();
+		for ([[maybe_unused]] size_t i=0; i<N_random_matrices; ++i) {
+			random_matrices.emplace_back(random_su3(eps_su3, lam));
 		}
-		// Remove the overall phase to land in SU(3)
-		cd det = Q.determinant();
-		Q *= std::exp(cd(0, -std::arg(det) / 3.0));
-		return Q;
+		for (size_t i=0; i<N_random_matrices; ++i) {
+			random_matrices.emplace_back(random_matrices[i].adjoint());
+		}
+	}
+	
+	Mat3 const& get_random_su3_matrix()
+	{
+		static std::uniform_int_distribution<size_t> dist(0, random_matrices.size()-1);
+		return random_matrices[dist(gen)];
+	}
+
+	int Site::to_idx(int mu) const
+	{
+		size_t idx = 0;
+		std::array<size_t, N_dim_grid> points{x, y, z, t};
+		for (size_t i=0; i<N_dim_grid; ++i)
+			idx += points[i]*grid_strides[i];
+		return idx+mu;
+	}
+	Site Site::plus1(int mu) const
+	{
+		switch (mu)
+		{
+			case 0: return Site{(x+1)%Lsize, y, z, t}; break;
+			case 1: return Site{x, (y+1)%Lsize, z, t}; break;
+			case 2: return Site{x, y, (z+1)%Lsize, t}; break;
+			case 3: return Site{x, y, z, (t+1)%Lsize}; break;
+			default:
+				throw std::runtime_error("mu/nu must be between 0-3");
+		}
+	}
+	
+	Site Site::minus1(int mu) const
+	{
+		switch (mu)
+		{
+			case 0: return Site{(x+Lsize-1)%Lsize, y, z, t}; break;
+			case 1: return Site{x, (y+Lsize-1)%Lsize, z, t}; break;
+			case 2: return Site{x, y, (z+Lsize-1)%Lsize, t}; break;
+			case 3: return Site{x, y, z, (t+Lsize-1)%Lsize}; break;
+			default:
+				throw std::runtime_error("mu/nu must be between 0-3");
+		}
+	}
+
+	double wilson_loop(Mat3vec const& x)
+	{
+		static constexpr double norm_fac = grid_size*6;
+			
+	    auto gp = rv::iota(size_t{0}, Lsize);
+
+		double w = 0;
+		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
+			Site site{xx,yy,zz,tt};
+			for (size_t mu=0; mu<N_dim_dirs; ++mu) {
+				for (size_t nu=mu+1;nu<N_dim_dirs; ++nu) {
+					Mat3 mat =
+						x[site.to_idx(mu)] *
+						x[site.plus1(mu).to_idx(nu)] *
+						x[site.plus1(nu).to_idx(mu)].adjoint() *
+						x[site.to_idx(nu)].adjoint();
+					w += (mat).trace().real();
+				}
+			}
+		}
+		return (1.0/3.0)*w/norm_fac;
+	}
+	
+
+	Mat3 calc_gamma(Mat3vec const& x, Site const& site, int mu)
+	{
+		Mat3 gamma = Mat3::Zero();
+		for (uint nu=0; nu<N_dim_dirs; ++nu) {
+			if (nu == mu)
+				continue;
+			gamma +=
+				x[site.plus1(mu).to_idx(nu)] *
+				x[site.plus1(nu).to_idx(mu)].adjoint() *
+				x[site.to_idx(nu)].adjoint()
+				+
+				x[site.plus1(mu).minus1(nu).to_idx(nu)].adjoint() *
+				x[site.minus1(nu).to_idx(mu)].adjoint() *
+				x[site.minus1(nu).to_idx(nu)];
+		}
+		return gamma;
 	}
 }
 
