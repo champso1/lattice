@@ -60,6 +60,7 @@ if (LATTICE_BUILD_NOTES)
   find_package(LATEX COMPONENTS PDFLATEX)
 
   add_latex_document(notes.tex
+	IMAGE_DIRS gfx/
 	TARGET_NAME notes)
   set_property(TARGET notes_pdf PROPERTY COMPILER_FLAGS "-shell-escape")
 endif()
