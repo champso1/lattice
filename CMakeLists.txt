@@ -11,6 +11,15 @@ target_sources(lattice PUBLIC
   BASE_DIRS ${PROJECT_SOURCE_DIR}
   FILES lattice.hpp)
 
+# tune for the CPU we're building on (AVX2/AVX-512, FMA): roughly halves the cost of
+# the 3x3 complex matrix products that dominate the run time. Turn off if the binary
+# needs to run on a different machine than it was built on.
+option(LATTICE_NATIVE_ARCH "Compile with -march=native" ON)
+if (LATTICE_NATIVE_ARCH AND NOT MSVC)
+  # PUBLIC since the update loop is a template instantiated in main.cpp
+  target_compile_options(lattice PUBLIC -march=native)
+endif()
+
 if (UNIX)
   set(CMAKE_EXPORT_COMPILE_COMMANDS on)
   target_compile_options(lattice PRIVATE -Wall -Wextra -Wpedantic)
@@ -24,7 +33,7 @@ target_link_libraries(lattice PRIVATE ${GSL_LIBRARIES})
 
 if (UNIX)
   find_package(TBB REQUIRED)
-  target_link_libraries(lattice PRIVATE TBB::tbb)
+  target_link_libraries(lattice PUBLIC TBB::tbb) # PUBLIC: the header uses std::execution::par
 endif()
 
 find_package(Eigen3 REQUIRED)

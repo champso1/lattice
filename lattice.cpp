@@ -198,86 +198,42 @@ namespace lattice
 		}
 	}
 	
+	Mat3vec const& su3_matrix_pool()
+	{
+		return random_matrices;
+	}
+
 	Mat3 const& get_random_su3_matrix()
 	{
 		static std::uniform_int_distribution<size_t> dist(0, random_matrices.size()-1);
 		return random_matrices[dist(gen)];
 	}
 
-	int Site::to_idx(int mu) const
-	{
-		size_t idx = 0;
-		std::array<size_t, N_dim_grid> points{x, y, z, t};
-		for (size_t i=0; i<N_dim_grid; ++i)
-			idx += points[i]*grid_strides[i];
-		return idx+mu;
-	}
-	Site Site::plus1(int mu) const
-	{
-		switch (mu)
-		{
-			case 0: return Site{(x+1)%Lsize, y, z, t}; break;
-			case 1: return Site{x, (y+1)%Lsize, z, t}; break;
-			case 2: return Site{x, y, (z+1)%Lsize, t}; break;
-			case 3: return Site{x, y, z, (t+1)%Lsize}; break;
-			default:
-				throw std::runtime_error("mu/nu must be between 0-3");
-		}
-	}
-	
-	Site Site::minus1(int mu) const
-	{
-		switch (mu)
-		{
-			case 0: return Site{(x+Lsize-1)%Lsize, y, z, t}; break;
-			case 1: return Site{x, (y+Lsize-1)%Lsize, z, t}; break;
-			case 2: return Site{x, y, (z+Lsize-1)%Lsize, t}; break;
-			case 3: return Site{x, y, z, (t+Lsize-1)%Lsize}; break;
-			default:
-				throw std::runtime_error("mu/nu must be between 0-3");
-		}
-	}
-
 	double wilson_loop(Mat3vec const& x)
 	{
 		static constexpr double norm_fac = grid_size*6;
-			
-	    auto gp = rv::iota(size_t{0}, Lsize);
 
-		double w = 0;
-		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
-			Site site{xx,yy,zz,tt};
+		// per-site sums followed by a serial reduction, so the result doesn't depend on thread scheduling
+		std::vector<double> w_site(grid_size, 0.0);
+		auto sites = rv::iota(size_t{0}, grid_size);
+		std::for_each(std::execution::par, sites.begin(), sites.end(), [&](size_t s) {
+			double w = 0.0;
+			Mat3 lower, upper;
 			for (size_t mu=0; mu<N_dim_dirs; ++mu) {
-				for (size_t nu=mu+1;nu<N_dim_dirs; ++nu) {
-					Mat3 mat =
-						x[site.to_idx(mu)] *
-						x[site.plus1(mu).to_idx(nu)] *
-						x[site.plus1(nu).to_idx(mu)].adjoint() *
-						x[site.to_idx(nu)].adjoint();
-					w += (mat).trace().real();
+				for (size_t nu=mu+1; nu<N_dim_dirs; ++nu) {
+					// tr(U_mu(s) U_nu(s+mu) U_mu(s+nu)^dag U_nu(s)^dag) = tr(lower * upper^dag)
+					su3_mul<false, false>(lower, x[link_idx(s,mu)], x[link_idx(site_up[s][mu],nu)]);
+					su3_mul<false, false>(upper, x[link_idx(s,nu)], x[link_idx(site_up[s][nu],mu)]);
+					w += re_trace_prod_adj(lower, upper);
 				}
 			}
-		}
-		return (1.0/3.0)*w/norm_fac;
-	}
-	
+			w_site[s] = w;
+		});
 
-	Mat3 calc_gamma(Mat3vec const& x, Site const& site, int mu)
-	{
-		Mat3 gamma = Mat3::Zero();
-		for (uint nu=0; nu<N_dim_dirs; ++nu) {
-			if (nu == mu)
-				continue;
-			gamma +=
-				x[site.plus1(mu).to_idx(nu)] *
-				x[site.plus1(nu).to_idx(mu)].adjoint() *
-				x[site.to_idx(nu)].adjoint()
-				+
-				x[site.plus1(mu).minus1(nu).to_idx(nu)].adjoint() *
-				x[site.minus1(nu).to_idx(mu)].adjoint() *
-				x[site.minus1(nu).to_idx(nu)];
-		}
-		return gamma;
+		double w = 0.0;
+		for (double ws : w_site)
+			w += ws;
+		return (1.0/3.0)*w/norm_fac;
 	}
 }
 
