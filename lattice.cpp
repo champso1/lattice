@@ -291,8 +291,8 @@ namespace lattice
 	Mat3 calc_gamma(Mat3vec const& x, Site const& site, int mu)
 	{
 		Mat3 gamma = Mat3::Zero();
-		for (uint nu=0; nu<N_dim_dirs; ++nu) {
-			if (nu == mu)
+		for (size_t nu=0; nu<N_dim_dirs; ++nu) {
+			if (nu == static_cast<size_t>(mu))
 				continue;
 			gamma +=
 				x[site.plus(1,mu).to_idx(nu)] *
@@ -366,8 +366,8 @@ namespace lattice
 		};
 		
 		Mat3 gamma = Mat3::Zero();
-		for (uint nu=0; nu<N_dim_dirs; ++nu) {
-			if (nu == mu)
+		for (size_t nu=0; nu<N_dim_dirs; ++nu) {
+			if (nu == static_cast<size_t>(mu))
 				continue;
 			gamma += (5./3.)*calc_plaq_contribs(mu, nu, site)/power<4>(mu0);
 			gamma -= (1./12.)*(calc_rect_contribs(mu, nu, site) + calc_rect_contribs(nu, mu, site))/power<6>(mu0);
