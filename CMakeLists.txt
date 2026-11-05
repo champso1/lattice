@@ -24,14 +24,14 @@ target_link_libraries(lattice PRIVATE ${GSL_LIBRARIES})
 
 if (UNIX)
   find_package(TBB REQUIRED)
-  target_link_libraries(lattice PRIVATE TBB::tbb)
+  target_link_libraries(lattice PUBLIC TBB::tbb)
 endif()
 
 find_package(Eigen3 REQUIRED)
 target_link_libraries(lattice PUBLIC Eigen3::Eigen)
 
-option(LATTICE_ENABLE_TESTING "Use Catch2 to build some tests" OFF)
-if (LATTICE_ENABLE_TESTING)
+option(LATTICE_BUILD_TESTS "Use Catch2 to build some tests" OFF)
+if (LATTICE_BUILD_TESTS)
   find_package(Catch2 3 REQUIRED)
   
   add_executable(test test.cpp)

@@ -7,9 +7,9 @@ TEST_CASE("indices are done correctly in multi-dimensional grid", "[main.indices
 {
 	Site site1{3, 6, 7, 1};
 
-	REQUIRE( site1.plus1(2).z == 0 );
-	REQUIRE( site1.plus1(0).x == 4 );
-	REQUIRE( site1.minus1(0).minus1(0).minus1(0).minus1(0).x == 7 );
+	REQUIRE( site1.plus(1,2).z == 0 );
+	REQUIRE( site1.plus(1,0).x == 4 );
+	REQUIRE( site1.minus(4,0).x == 7 );
 }
 
 TEST_CASE("SU(3) generator gives correct matrices", "[main.su3]")
