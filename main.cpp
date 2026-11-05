@@ -14,11 +14,18 @@ static void simulate(TCallableG&& G, TCallableS&& S);
 
 int main()
 {
-	dvec W = mcaverage_gluon(wilson_loop);
-    double W_mean = row_mean(W);
-	double W_std = row_std(W);
+	{
+		auto [W_plaq, W_rect] = mcaverage_gluon(update_gluon);
 
-	std::print("average for a x a wilson loops: {} +- {}\n", W_mean, W_std);
+		std::println("average for a x a wilson loops:  {} +- {}", row_mean(W_plaq), row_std(W_plaq));
+		std::println("average for 2a x a wilson loops: {} +- {}", row_mean(W_rect), row_std(W_rect));
+	}
+	{
+		auto [W_plaq, W_rect] = mcaverage_gluon(update_gluon_improved);
+
+		std::println("average for a x a wilson loops (improved action):  {} +- {}", row_mean(W_plaq), row_std(W_plaq));
+		std::println("average for 2a x a wilson loops (improved action): {} +- {}", row_mean(W_rect), row_std(W_rect));
+	}
 }
 
 

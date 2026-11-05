@@ -6,10 +6,7 @@
 #include <complex>
 #include <array>
 #include <ranges>
-#include <print>
 #include <iostream>
-#include <sstream>
-#include <iterator>
 
 #include <Eigen/Eigen>
 
@@ -144,6 +141,9 @@ namespace lattice
 		
 		inline constexpr double beta_mu0 = 5.5;
 		inline constexpr size_t N_hits = 10; // number of times to update a link before moving on (not = 1 unlike 1d)
+
+		inline constexpr double beta = 1.719;
+		inline constexpr double mu0 = 0.797;
 	}
 
 	struct Site final
@@ -151,8 +151,8 @@ namespace lattice
 		size_t x{}, y{}, z{}, t{};
 		
 		int to_idx(int mu) const;
-		Site plus1(int mu) const;
-		Site minus1(int mu) const;
+		Site plus(int amount, int mu) const;
+		Site minus(int amount, int mu) const;
 	};
 	
 	// returns the 8 gell-mann matrices (SU(3) algebra)
@@ -168,22 +168,29 @@ namespace lattice
 	// ----- things to compute
 	// computes the local part of the action for U_mu at a site
 	double S(Mat3vec const& x, Site const& site);
-	// compute an average over wilson loops for the entire grid for the configuration
+	// compute an average over a x a wilson loops for the entire grid for the configuration
 	double wilson_loop(Mat3vec const& x);
+	// compute an average over 2a x a wilson loops for the entire grid for the configuration
+	double wilson_loop_rect(Mat3vec const& x);
 
 	// ----- things that compute
 	// calculates the other mu-independent of the various plaquettes
 	// needed for computation of local change in action
 	Mat3 calc_gamma(Mat3vec const& x, Site const& site, int mu);
-	// updates the path x according to some change in action dictated by this gamma
-	// for basically "coefficient" of local piece of action of U_mu(x)
-	template <typename TCallableGammafunc>
-	double update_gluon(Mat3vec& x, TCallableGammafunc&& Gammafunc);
+	// calculates the other mu-independent of the various plaquettes/rectanges
+	// needed for computation of local change in improved action
+	Mat3 calc_gamma_improved(Mat3vec const& x, Site const& site, int mu);
+	// updates the path x according to some change in action
+	void update_gluon(Mat3vec& x);
+	// updates the path x according to some change in improved action
+	void update_gluon_improved(Mat3vec& x);
 	
-	// actual algorithm to compute the expectation value of the wilson loop W
-	template <typename TCallableW>
-	dvec mcaverage_gluon(TCallableW&& Wfunc);
-	
+	// actual algorithm to compute the expectation value of a x a and 2a x a wilson loops
+	template <typename TCallable>
+	std::pair<dvec,dvec> mcaverage_gluon(TCallable&& updater);
+
+	// spits out the configurations to disk
+	void save_configurations(Mat3vec const& configs);
 }
 
 
@@ -222,80 +229,32 @@ lattice::dvec2 lattice::MCaverage(TCallableG&& Gfunc, TCallableS&& Sfunc)
 	return G;
 }
 
-
-template <typename TCallableGammafunc>
-double lattice::update_gluon(lattice::Mat3vec& x, TCallableGammafunc&& Gammafunc)
+template <typename TCallable>
+std::pair<lattice::dvec,lattice::dvec> lattice::mcaverage_gluon(TCallable&& updator)
 {
-	namespace rv = std::views;
-
-	// gp for grid points
-	auto gp = rv::iota(size_t{0}, Lsize);
-
-	size_t num_accept = 0;
-	size_t num_reject = 0;
-	
-	for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
-		for (size_t mu=0; mu<4; ++mu) {
-			Site site{xx,yy,zz,tt};
-			size_t j = site.to_idx(mu);
-			
-			Mat3 gamma = Gammafunc(x, site, mu);
-			
-			for (size_t h=0; h<N_hits; ++h) {
-				Mat3 oldU = x[j]; // store old
-
-				Mat3 proposed_su3_matrix = get_random_su3_matrix(); // grab random su(3) matrix
-				x[j] = proposed_su3_matrix*x[j]; // go ahead and update U -> MU
-
-				double dS = -beta_mu0/3 * ((x[j]-oldU)*gamma).trace().real();
-				if (dS>0.0 and std::exp(-dS)<gen_rand_uniform(0.0,1.0)) {
-					x[j] = oldU;
-					++num_reject;
-				} else {
-					++num_accept;
-				}
-			}
-		}
-	}
-	double acceptance_percent = static_cast<double>(num_accept)/static_cast<double>(num_accept+num_reject) * 100.0;
-	return acceptance_percent;
-}
-
-template <typename TCallableW>
-lattice::dvec lattice::mcaverage_gluon(TCallableW&& Wfunc)
-{
-	auto vec_to_str = [](auto&& vec, std::string const& delim = ", ") {
-		std::ostringstream ss{};
-		std::ranges::copy(vec, std::ostream_iterator<double>(ss, delim.c_str()));
-		return ss.str();
-	};
-	
 	generate_su3_matrices();
 	
 	// initialize to identity
-	Mat3vec x(num_links, Mat3vec::value_type::Identity());
-
-	dvec acceptance_percents{};
+	Mat3vec x(num_links, Mat3::Identity());
 
 	for (size_t i=0; i<5*N_cor; ++i) {
 		log_iterations(i+1, 5*N_cor, "thermalizing");
-		acceptance_percents.emplace_back(update_gluon(x, calc_gamma));
+		updator(x);
 	}
 	finish_log_iterations();
 
-	// std::println("for thermalization, the acceptance ratios were found to be: ");
-	// std::println("{}", vec_to_str(acceptance_percents));
-	
-	dvec W(N_cf, 0.0);
+	dvec W_plaq(N_cf, 0.0), W_rect(N_cf, 0.0);
 	for (size_t alpha=0; alpha<N_cf; ++alpha) {
 		log_iterations(alpha+1, N_cf, "configuration loops");
 		
 		for (size_t i=0; i<N_cor; ++i)
-			update_gluon(x, calc_gamma);
+			updator(x);
 		
-		W[alpha] = Wfunc(x);
+		W_plaq[alpha] = wilson_loop(x);
+		W_rect[alpha] = wilson_loop_rect(x);
 	}
 	finish_log_iterations();
 	
-	return W;
+	return std::make_pair(W_plaq, W_rect);
 }
+

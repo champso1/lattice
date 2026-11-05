@@ -45,7 +45,7 @@ namespace lattice
 		double var = 0.0;
 		for (size_t i=0; i<v.size(); ++i)
 			var += power<2>(v[i] - m);
-		return std::sqrt(var/v.size());
+		return std::sqrt(var/(v.size()-1))/std::sqrt(v.size());
 	}
 	
 
@@ -175,7 +175,7 @@ namespace lattice
 	{
 		Mat3 H = Mat3::Zero();
 		for (int a=0; a<8; ++a) {
-			H += eps*gen_rand_normal()*0.5*lam[a];
+			H += eps*gen_rand_uniform(-1.0,1.0)*0.5*lam[a];
 		}
 
 		// eigendecomposition (exactly unitary to rounding)
@@ -212,27 +212,28 @@ namespace lattice
 			idx += points[i]*grid_strides[i];
 		return idx+mu;
 	}
-	Site Site::plus1(int mu) const
+	
+	Site Site::plus(int amount, int mu) const
 	{
 		switch (mu)
 		{
-			case 0: return Site{(x+1)%Lsize, y, z, t}; break;
-			case 1: return Site{x, (y+1)%Lsize, z, t}; break;
-			case 2: return Site{x, y, (z+1)%Lsize, t}; break;
-			case 3: return Site{x, y, z, (t+1)%Lsize}; break;
+			case 0: return Site{(x+amount)%Lsize, y, z, t}; break;
+			case 1: return Site{x, (y+amount)%Lsize, z, t}; break;
+			case 2: return Site{x, y, (z+amount)%Lsize, t}; break;
+			case 3: return Site{x, y, z, (t+amount)%Lsize}; break;
 			default:
 				throw std::runtime_error("mu/nu must be between 0-3");
 		}
 	}
 	
-	Site Site::minus1(int mu) const
+	Site Site::minus(int amount, int mu) const
 	{
 		switch (mu)
 		{
-			case 0: return Site{(x+Lsize-1)%Lsize, y, z, t}; break;
-			case 1: return Site{x, (y+Lsize-1)%Lsize, z, t}; break;
-			case 2: return Site{x, y, (z+Lsize-1)%Lsize, t}; break;
-			case 3: return Site{x, y, z, (t+Lsize-1)%Lsize}; break;
+			case 0: return Site{(x+Lsize-amount)%Lsize, y, z, t}; break;
+			case 1: return Site{x, (y+Lsize-amount)%Lsize, z, t}; break;
+			case 2: return Site{x, y, (z+Lsize-amount)%Lsize, t}; break;
+			case 3: return Site{x, y, z, (t+Lsize-amount)%Lsize}; break;
 			default:
 				throw std::runtime_error("mu/nu must be between 0-3");
 		}
@@ -251,8 +252,33 @@ namespace lattice
 				for (size_t nu=mu+1;nu<N_dim_dirs; ++nu) {
 					Mat3 mat =
 						x[site.to_idx(mu)] *
-						x[site.plus1(mu).to_idx(nu)] *
-						x[site.plus1(nu).to_idx(mu)].adjoint() *
+						x[site.plus(1,mu).to_idx(nu)] *
+						x[site.plus(1,nu).to_idx(mu)].adjoint() *
+						x[site.to_idx(nu)].adjoint();
+					w += (mat).trace().real();
+				}
+			}
+		}
+		return (1.0/3.0)*w/norm_fac;
+	}
+
+	double wilson_loop_rect(Mat3vec const& x)
+	{
+		static constexpr double norm_fac = grid_size*6;
+			
+	    auto gp = rv::iota(size_t{0}, Lsize);
+
+		double w = 0;
+		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
+			Site site{xx,yy,zz,tt};
+			for (size_t mu=0; mu<N_dim_dirs; ++mu) {
+				for (size_t nu=mu+1;nu<N_dim_dirs; ++nu) {
+					Mat3 mat =
+						x[site.to_idx(mu)] *
+						x[site.plus(1,mu).to_idx(mu)] *
+						x[site.plus(1,mu).plus(1,mu).to_idx(nu)] *
+						x[site.plus(1,nu).plus(1,mu).to_idx(mu)].adjoint() *
+						x[site.plus(1,nu).to_idx(mu)].adjoint() *
 						x[site.to_idx(nu)].adjoint();
 					w += (mat).trace().real();
 				}
@@ -269,15 +295,141 @@ namespace lattice
 			if (nu == mu)
 				continue;
 			gamma +=
-				x[site.plus1(mu).to_idx(nu)] *
-				x[site.plus1(nu).to_idx(mu)].adjoint() *
+				x[site.plus(1,mu).to_idx(nu)] *
+				x[site.plus(1,nu).to_idx(mu)].adjoint() *
 				x[site.to_idx(nu)].adjoint()
 				+
-				x[site.plus1(mu).minus1(nu).to_idx(nu)].adjoint() *
-				x[site.minus1(nu).to_idx(mu)].adjoint() *
-				x[site.minus1(nu).to_idx(nu)];
+				x[site.plus(1,mu).minus(1,nu).to_idx(nu)].adjoint() *
+				x[site.minus(1,nu).to_idx(mu)].adjoint() *
+				x[site.minus(1,nu).to_idx(nu)];
 		}
 		return gamma;
+	}
+
+	Mat3 calc_gamma_improved(Mat3vec const& x, Site const& site, int mu)
+	{
+		auto calc_plaq_contribs = [&x](int mu, int nu, Site const& site) -> Mat3 {
+			Mat3 plaq_contribs = Mat3::Zero();
+
+			plaq_contribs += // plaquette above
+				x[site.plus(1,mu).to_idx(nu)] *
+				x[site.plus(1,nu).to_idx(mu)].adjoint() *
+				x[site.to_idx(nu)].adjoint();
+			plaq_contribs += // plaquette below
+				x[site.plus(1,mu).minus(1,nu).to_idx(nu)].adjoint() *
+				x[site.minus(1,nu).to_idx(mu)].adjoint() *
+				x[site.minus(1,nu).to_idx(nu)];
+
+			return plaq_contribs;
+		};
+		auto calc_rect_contribs = [&x](int mu, int nu, Site const& site) -> Mat3 {
+			Mat3 rect_contribs = Mat3::Zero();
+			
+			rect_contribs += // rectangle above
+				x[site.plus(1,mu).to_idx(nu)] *
+				x[site.plus(1,mu).plus(1,nu).to_idx(nu)] *
+				x[site.plus(2,nu).to_idx(mu)].adjoint() *
+				x[site.plus(1,nu).to_idx(nu)].adjoint() *
+				x[site.to_idx(nu)].adjoint();
+			rect_contribs += // rectangle below
+				x[site.plus(1,mu).minus(1,nu).to_idx(nu)].adjoint() *
+				x[site.plus(1,mu).minus(2,nu).to_idx(nu)].adjoint() *
+				x[site.minus(2,nu).to_idx(mu)].adjoint() *
+				x[site.minus(2,nu).to_idx(nu)] *
+				x[site.minus(1,nu).to_idx(nu)];
+			rect_contribs += // top left of rectangle
+				x[site.plus(1, mu).to_idx(mu)] *
+				x[site.plus(2, mu).minus(1, nu).to_idx(nu)].adjoint() *
+				x[site.plus(1, mu).minus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, nu).to_idx(nu)];
+			rect_contribs += // top right of rectangle
+				x[site.plus(1, mu).minus(1, nu).to_idx(nu)].adjoint() *
+				x[site.minus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, mu).minus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, mu).minus(1, nu).to_idx(nu)] *
+				x[site.minus(1, mu).to_idx(mu)];
+			rect_contribs += // bottom left of rectangle
+			    x[site.plus(1, mu).to_idx(mu)] *
+				x[site.plus(2, mu).to_idx(nu)] *
+				x[site.plus(1, mu).plus(1, nu).to_idx(mu)].adjoint() *
+				x[site.plus(1, nu).to_idx(mu)].adjoint() *
+				x[site.to_idx(nu)].adjoint();
+			rect_contribs += // bottom right of rectangle
+				x[site.plus(1, mu).to_idx(nu)] *
+				x[site.plus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, mu).plus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, mu).to_idx(nu)].adjoint() *
+				x[site.minus(1, mu).to_idx(mu)];
+			
+			return rect_contribs;
+		};
+		
+		Mat3 gamma = Mat3::Zero();
+		for (uint nu=0; nu<N_dim_dirs; ++nu) {
+			if (nu == mu)
+				continue;
+			gamma += (5./3.)*calc_plaq_contribs(mu, nu, site)/power<4>(mu0);
+			gamma -= (1./12.)*(calc_rect_contribs(mu, nu, site) + calc_rect_contribs(nu, mu, site))/power<6>(mu0);
+				
+		}
+		return gamma;
+	}
+
+	void update_gluon(Mat3vec& x)
+	{
+		namespace rv = std::views;
+
+		// gp for grid points
+		auto gp = rv::iota(size_t{0}, Lsize);
+
+		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
+			for (size_t mu=0; mu<4; ++mu) {
+				Site site{xx,yy,zz,tt};
+				size_t j = site.to_idx(mu);
+			
+				Mat3 gamma = calc_gamma(x, site, mu);
+			
+				for (size_t h=0; h<N_hits; ++h) {
+					Mat3 oldU = x[j]; // store old
+
+					Mat3 proposed_su3_matrix = get_random_su3_matrix(); // grab random su(3) matrix
+					x[j] = proposed_su3_matrix*x[j]; // go ahead and update U -> MU
+
+					double dS = -beta_mu0/3 * ((x[j]-oldU)*gamma).trace().real();
+					if (dS>0.0 and std::exp(-dS)<gen_rand_uniform(0.0,1.0))
+						x[j] = oldU;
+				}
+			}
+		}
+	}
+
+	void update_gluon_improved(Mat3vec& x)
+	{
+		namespace rv = std::views;
+
+		// gp for grid points
+		auto gp = rv::iota(size_t{0}, Lsize);
+
+		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
+			for (size_t mu=0; mu<4; ++mu) {
+				Site site{xx,yy,zz,tt};
+				size_t j = site.to_idx(mu);
+			
+				Mat3 gamma = calc_gamma_improved(x, site, mu);
+			
+				for (size_t h=0; h<N_hits; ++h) {
+					Mat3 oldU = x[j]; // store old
+
+					Mat3 proposed_su3_matrix = get_random_su3_matrix(); // grab random su(3) matrix
+					x[j] = proposed_su3_matrix*x[j]; // go ahead and update U -> MU
+
+					double dS = -beta/3 * ((x[j]-oldU)*gamma).trace().real();
+					if (dS>0.0 and std::exp(-dS)<gen_rand_uniform(0.0,1.0))
+						x[j] = oldU;
+				}
+			}
+		}
 	}
 }
 
