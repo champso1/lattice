@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 4.0)
 project(lattice)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(lattice)
 target_sources(lattice PRIVATE lattice.cpp)
@@ -11,9 +12,17 @@ target_sources(lattice PUBLIC
   BASE_DIRS ${PROJECT_SOURCE_DIR}
   FILES lattice.hpp)
 
+set(LATTICE_EXTRA_COMPILE_FLAGS "" CACHE STRING "Extra compile flags (semicolon separated)")
+option(LATTICE_MARCHNATIVE "Use -march=native" OFF)
+if (LATTICE_MARCHNATIVE)
+  list(APPEND LATTICE_EXTRA_COMPILE_FLAGS -march=native)
+endif()
+message(STATUS "lattice: using extra compile flags: ${LATTICE_EXTRA_COMPILE_FLAGS}")
+
+
 if (UNIX)
-  set(CMAKE_EXPORT_COMPILE_COMMANDS on)
   target_compile_options(lattice PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(lattice PUBLIC ${LATTICE_EXTRA_COMPILE_FLAGS})
 else()
   target_compile_options(lattice PRIVATE /W4)
 endif()
@@ -35,14 +44,20 @@ if (LATTICE_BUILD_TESTS)
   find_package(Catch2 3 REQUIRED)
   
   add_executable(test test.cpp)
-  target_include_directories(test PRIVATE ${PROJECT_SOURCE_DIR} ${GSL_INCLUDE_DIRS})
-  target_link_libraries(test PRIVATE lattice ${GSL_LIBRARIES} TBB::tbb Eigen3::Eigen Catch2::Catch2WithMain)
+  target_include_directories(test PRIVATE ${PROJECT_SOURCE_DIR})
+  target_link_libraries(test PRIVATE lattice Catch2::Catch2WithMain)
+endif()
+
+option(LATTICE_BUILD_BENCHMARKS "Build benchmark.cpp which tries to do some benchmarks" OFF)
+if (LATTICE_BUILD_BENCHMARKS)
+  add_executable(benchmark benchmark.cpp)
+  target_include_directories(benchmark PRIVATE ${PROJECT_SOURCE_DIR})
+  target_link_libraries(benchmark PRIVATE lattice)
 endif()
 
 add_executable(main main.cpp)
 target_link_libraries(main PRIVATE lattice)
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})
-
 
 function(lattice_copy_to_build_dir base)
   foreach(file IN LISTS ARGN)

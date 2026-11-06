@@ -5,6 +5,7 @@
 #include <execution>
 #include <random>
 #include <ranges>
+#include <filesystem>
 #include <stdexcept>
 namespace rv = std::views;
 
@@ -253,8 +254,8 @@ namespace lattice
 					Mat3 mat =
 						x[site.to_idx(mu)] *
 						x[site.plus(1,mu).to_idx(nu)] *
-						x[site.plus(1,nu).to_idx(mu)].adjoint() *
-						x[site.to_idx(nu)].adjoint();
+						x[site.plus(1,nu).to_idx(mu)].adjoint().eval() *
+						x[site.to_idx(nu)].adjoint().eval();
 					w += (mat).trace().real();
 				}
 			}
@@ -277,9 +278,9 @@ namespace lattice
 						x[site.to_idx(mu)] *
 						x[site.plus(1,mu).to_idx(mu)] *
 						x[site.plus(1,mu).plus(1,mu).to_idx(nu)] *
-						x[site.plus(1,nu).plus(1,mu).to_idx(mu)].adjoint() *
-						x[site.plus(1,nu).to_idx(mu)].adjoint() *
-						x[site.to_idx(nu)].adjoint();
+						x[site.plus(1,nu).plus(1,mu).to_idx(mu)].adjoint().eval() *
+						x[site.plus(1,nu).to_idx(mu)].adjoint().eval() *
+						x[site.to_idx(nu)].adjoint().eval();
 					w += (mat).trace().real();
 				}
 			}
@@ -296,11 +297,11 @@ namespace lattice
 				continue;
 			gamma +=
 				x[site.plus(1,mu).to_idx(nu)] *
-				x[site.plus(1,nu).to_idx(mu)].adjoint() *
+				x[site.plus(1,nu).to_idx(mu)].adjoint().eval() *
 				x[site.to_idx(nu)].adjoint()
 				+
 				x[site.plus(1,mu).minus(1,nu).to_idx(nu)].adjoint() *
-				x[site.minus(1,nu).to_idx(mu)].adjoint() *
+				x[site.minus(1,nu).to_idx(mu)].adjoint().eval() *
 				x[site.minus(1,nu).to_idx(nu)];
 		}
 		return gamma;
@@ -313,11 +314,11 @@ namespace lattice
 
 			plaq_contribs += // plaquette above
 				x[site.plus(1,mu).to_idx(nu)] *
-				x[site.plus(1,nu).to_idx(mu)].adjoint() *
+				x[site.plus(1,nu).to_idx(mu)].adjoint().eval() *
 				x[site.to_idx(nu)].adjoint();
 			plaq_contribs += // plaquette below
 				x[site.plus(1,mu).minus(1,nu).to_idx(nu)].adjoint() *
-				x[site.minus(1,nu).to_idx(mu)].adjoint() *
+				x[site.minus(1,nu).to_idx(mu)].adjoint().eval() *
 				x[site.minus(1,nu).to_idx(nu)];
 
 			return plaq_contribs;
@@ -328,38 +329,38 @@ namespace lattice
 			rect_contribs += // rectangle above
 				x[site.plus(1,mu).to_idx(nu)] *
 				x[site.plus(1,mu).plus(1,nu).to_idx(nu)] *
-				x[site.plus(2,nu).to_idx(mu)].adjoint() *
-				x[site.plus(1,nu).to_idx(nu)].adjoint() *
-				x[site.to_idx(nu)].adjoint();
+				x[site.plus(2,nu).to_idx(mu)].adjoint().eval() *
+				x[site.plus(1,nu).to_idx(nu)].adjoint().eval() *
+				x[site.to_idx(nu)].adjoint().eval();
 			rect_contribs += // rectangle below
 				x[site.plus(1,mu).minus(1,nu).to_idx(nu)].adjoint() *
-				x[site.plus(1,mu).minus(2,nu).to_idx(nu)].adjoint() *
-				x[site.minus(2,nu).to_idx(mu)].adjoint() *
+				x[site.plus(1,mu).minus(2,nu).to_idx(nu)].adjoint().eval() *
+				x[site.minus(2,nu).to_idx(mu)].adjoint().eval() *
 				x[site.minus(2,nu).to_idx(nu)] *
 				x[site.minus(1,nu).to_idx(nu)];
 			rect_contribs += // top left of rectangle
 				x[site.plus(1, mu).to_idx(mu)] *
-				x[site.plus(2, mu).minus(1, nu).to_idx(nu)].adjoint() *
-				x[site.plus(1, mu).minus(1, nu).to_idx(mu)].adjoint() *
-				x[site.minus(1, nu).to_idx(mu)].adjoint() *
+				x[site.plus(2, mu).minus(1, nu).to_idx(nu)].adjoint().eval() *
+				x[site.plus(1, mu).minus(1, nu).to_idx(mu)].adjoint().eval() *
+				x[site.minus(1, nu).to_idx(mu)].adjoint().eval() *
 				x[site.minus(1, nu).to_idx(nu)];
 			rect_contribs += // top right of rectangle
 				x[site.plus(1, mu).minus(1, nu).to_idx(nu)].adjoint() *
-				x[site.minus(1, nu).to_idx(mu)].adjoint() *
-				x[site.minus(1, mu).minus(1, nu).to_idx(mu)].adjoint() *
+				x[site.minus(1, nu).to_idx(mu)].adjoint().eval() *
+				x[site.minus(1, mu).minus(1, nu).to_idx(mu)].adjoint().eval() *
 				x[site.minus(1, mu).minus(1, nu).to_idx(nu)] *
 				x[site.minus(1, mu).to_idx(mu)];
 			rect_contribs += // bottom left of rectangle
 			    x[site.plus(1, mu).to_idx(mu)] *
 				x[site.plus(2, mu).to_idx(nu)] *
-				x[site.plus(1, mu).plus(1, nu).to_idx(mu)].adjoint() *
-				x[site.plus(1, nu).to_idx(mu)].adjoint() *
-				x[site.to_idx(nu)].adjoint();
+				x[site.plus(1, mu).plus(1, nu).to_idx(mu)].adjoint().eval() *
+				x[site.plus(1, nu).to_idx(mu)].adjoint().eval() *
+				x[site.to_idx(nu)].adjoint().eval();
 			rect_contribs += // bottom right of rectangle
 				x[site.plus(1, mu).to_idx(nu)] *
-				x[site.plus(1, nu).to_idx(mu)].adjoint() *
-				x[site.minus(1, mu).plus(1, nu).to_idx(mu)].adjoint() *
-				x[site.minus(1, mu).to_idx(nu)].adjoint() *
+				x[site.plus(1, nu).to_idx(mu)].adjoint().eval() *
+				x[site.minus(1, mu).plus(1, nu).to_idx(mu)].adjoint().eval() *
+				x[site.minus(1, mu).to_idx(nu)].adjoint().eval() *
 				x[site.minus(1, mu).to_idx(mu)];
 			
 			return rect_contribs;
@@ -370,7 +371,7 @@ namespace lattice
 			if (nu == static_cast<size_t>(mu))
 				continue;
 			gamma += (5./3.)*calc_plaq_contribs(mu, nu, site)/power<4>(mu0);
-			gamma -= (1./12.)*(calc_rect_contribs(mu, nu, site) + calc_rect_contribs(nu, mu, site))/power<6>(mu0);
+			gamma -= (1./12.)*(calc_rect_contribs(mu, nu, site))/power<6>(mu0);
 				
 		}
 		return gamma;
@@ -430,6 +431,84 @@ namespace lattice
 				}
 			}
 		}
+	}
+
+	std::pair<dvec,dvec> mcaverage_gluon_from_file(std::filesystem::path const& file)
+	{
+		namespace fs = std::filesystem;
+		
+		if (file.empty())
+			throw std::runtime_error("file cannot be empty");
+		if (!fs::exists(file))
+			throw std::runtime_error("file must exist");
+		
+		std::ifstream infile(file, std::ios::binary);
+		size_t n_configs;
+		infile.read(reinterpret_cast<char*>(&n_configs), sizeof n_configs);
+
+		static constexpr size_t bytes_per_mat = sizeof(std::complex<double>) * 9;
+		
+		auto read_next_config = [&infile]() {
+			Mat3vec x(num_links, Mat3::Zero());
+			for (Mat3& mat : x)
+				infile.read(reinterpret_cast<char*>(mat.data()), bytes_per_mat);
+			return x;
+		};
+		
+		dvec W_plaq(N_cf, 0.0), W_rect(N_cf, 0.0);
+		for (size_t alpha=0; alpha<n_configs; ++alpha) {
+			log_iterations(alpha+1, n_configs, "configuration loops");
+
+			// should actually grab this from file though
+			Mat3vec x = read_next_config();
+			
+			W_plaq[alpha] = wilson_loop(x);
+			W_rect[alpha] = wilson_loop_rect(x);
+			// also grab the W(r,t) from here somehow
+		}
+		finish_log_iterations();
+	
+		return std::make_pair(W_plaq, W_rect);
+	}
+
+	void calc_wrt(Mat3vec const& x)
+	{
+		
+	}
+
+	void potential(std::filesystem::path const& file)
+	{
+		namespace fs = std::filesystem;
+		
+		if (file.empty())
+			throw std::runtime_error("file cannot be empty");
+		if (!fs::exists(file))
+			throw std::runtime_error("file must exist");
+
+		std::ifstream infile(file, std::ios::binary);
+		size_t n_configs;
+		infile.read(reinterpret_cast<char*>(&n_configs), sizeof n_configs);
+
+		static constexpr size_t bytes_per_mat = sizeof(std::complex<double>) * 9;
+		
+		auto read_next_config = [&infile]() {
+			Mat3vec x(num_links, Mat3::Zero());
+			for (Mat3& mat : x)
+				infile.read(reinterpret_cast<char*>(mat.data()), bytes_per_mat);
+			return x;
+		};
+		
+		for (size_t alpha=0; alpha<n_configs; ++alpha) {
+			log_iterations(alpha+1, n_configs, "configuration loops");
+
+			Mat3vec x = read_next_config();
+
+			// calculate W(r,t) somehow
+			calc_wrt(x);
+		}
+		finish_log_iterations();
+
+		
 	}
 }
 

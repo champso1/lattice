@@ -7,6 +7,8 @@
 #include <array>
 #include <ranges>
 #include <iostream>
+#include <fstream>
+#include <filesystem>
 
 #include <Eigen/Eigen>
 
@@ -154,6 +156,12 @@ namespace lattice
 		Site plus(int amount, int mu) const;
 		Site minus(int amount, int mu) const;
 	};
+
+	struct SaveConfigurationOptions final
+	{
+		bool save{false};
+		std::string filename{};
+	};
 	
 	// returns the 8 gell-mann matrices (SU(3) algebra)
 	constexpr std::array<Mat3, 8> gell_mann();
@@ -184,13 +192,24 @@ namespace lattice
 	void update_gluon(Mat3vec& x);
 	// updates the path x according to some change in improved action
 	void update_gluon_improved(Mat3vec& x);
+
+	// saves all configurations to disk to be loaded easier
+	template <typename TCallable>
+	void save_configurations(TCallable&& updater, std::filesystem::path const& file);
 	
 	// actual algorithm to compute the expectation value of a x a and 2a x a wilson loops
 	template <typename TCallable>
-	std::pair<dvec,dvec> mcaverage_gluon(TCallable&& updater);
+	std::pair<dvec,dvec> mcaverage_gluon(TCallable&& updator);
 
-	// spits out the configurations to disk
-	void save_configurations(Mat3vec const& configs);
+	// does what mcaverage_gluon does, but instead of generating the configurations every time
+	// it grabs them from a file
+	std::pair<dvec,dvec> mcaverage_gluon_from_file(std::filesystem::path const& file);
+
+	// calculates W(r,t)
+	void calc_wrt(Mat3vec const& x);
+	
+	// calculates the static quark-antiquark potential from the configurations in file
+	void potential(std::filesystem::path const& file);
 }
 
 
@@ -232,7 +251,7 @@ lattice::dvec2 lattice::MCaverage(TCallableG&& Gfunc, TCallableS&& Sfunc)
 template <typename TCallable>
 std::pair<lattice::dvec,lattice::dvec> lattice::mcaverage_gluon(TCallable&& updator)
 {
-	generate_su3_matrices();
+	[[maybe_unused]] static bool matrices_generated = (generate_su3_matrices(),true);
 	
 	// initialize to identity
 	Mat3vec x(num_links, Mat3::Identity());
@@ -256,5 +275,44 @@ std::pair<lattice::dvec,lattice::dvec> lattice::mcaverage_gluon(TCallable&& upda
 	finish_log_iterations();
 	
 	return std::make_pair(W_plaq, W_rect);
+}
+
+
+// saves all configurations to disk to be loaded easier
+template <typename TCallable>
+void lattice::save_configurations(TCallable&& updator, std::filesystem::path const& file)
+{
+	if (file.empty())
+		throw std::runtime_error("need a filepath");
+
+	[[maybe_unused]] static bool matrices_generated = (generate_su3_matrices(),true);
+
+	std::ofstream outfile(file, std::ios::binary);
+	outfile.write(reinterpret_cast<char const*>(&N_cf), sizeof N_cf);
+
+	static constexpr size_t bytes_per_mat = sizeof(std::complex<double>) * 9;
+	
+	// initialize to identity
+	Mat3vec x(num_links, Mat3::Identity());
+
+	for (size_t i=0; i<5*N_cor; ++i) {
+		log_iterations(i+1, 5*N_cor, "thermalizing");
+		updator(x);
+	}
+	finish_log_iterations();
+
+	for (size_t alpha=0; alpha<N_cf; ++alpha) {
+		log_iterations(alpha+1, N_cf, "configuration loops");
+		
+		for (size_t i=0; i<N_cor; ++i)
+			updator(x);
+
+		// save somehow
+		for (Mat3& mat : x)
+			outfile.write(reinterpret_cast<char const*>(mat.data()), bytes_per_mat);
+	}
+	finish_log_iterations();
+
+	
 }
 

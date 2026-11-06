@@ -1,4 +1,5 @@
 #include "lattice.hpp"
+#include <filesystem>
 using namespace lattice;
 
 #include <fstream>
@@ -14,17 +15,29 @@ static void simulate(TCallableG&& G, TCallableS&& S);
 
 int main()
 {
-	{
+	if constexpr (false) {
 		auto [W_plaq, W_rect] = mcaverage_gluon(update_gluon);
 
 		std::println("average for a x a wilson loops:  {} +- {}", row_mean(W_plaq), row_std(W_plaq));
 		std::println("average for 2a x a wilson loops: {} +- {}", row_mean(W_rect), row_std(W_rect));
 	}
-	{
+	if constexpr (false) {
 		auto [W_plaq, W_rect] = mcaverage_gluon(update_gluon_improved);
 
 		std::println("average for a x a wilson loops (improved action):  {} +- {}", row_mean(W_plaq), row_std(W_plaq));
 		std::println("average for 2a x a wilson loops (improved action): {} +- {}", row_mean(W_rect), row_std(W_rect));
+	}
+	if constexpr (false) {
+		auto datapath = std::filesystem::current_path()/"data"/"improved_action.bin";
+		// save_configurations(update_gluon_improved, datapath);
+		auto [W_plaq, W_rect] = mcaverage_gluon_from_file(datapath);
+
+		std::println("average for a x a wilson loops (improved action):  {} +- {}", row_mean(W_plaq), row_std(W_plaq));
+		std::println("average for 2a x a wilson loops (improved action): {} +- {}", row_mean(W_rect), row_std(W_rect));
+	}
+	{
+		auto datapath = std::filesystem::current_path()/"data"/"improved_action.bin";
+		auto bruh = potential(datapath);
 	}
 }
 
