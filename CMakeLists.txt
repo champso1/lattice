@@ -36,8 +36,15 @@ if (UNIX)
   target_link_libraries(lattice PUBLIC TBB::tbb)
 endif()
 
-find_package(Eigen3 REQUIRED)
-target_link_libraries(lattice PUBLIC Eigen3::Eigen)
+# this shit just doesn't work as a library on windows
+# installs fine on linux or from package manager
+# windows I'm just handling manually
+if (UNIX)
+  find_package(Eigen3 REQUIRED)
+  target_link_libraries(lattice PUBLIC Eigen3::Eigen)
+else()
+  target_include_directories(lattice PUBLIC ${PROJECT_SOURCE_DIR}/../eigen)
+endif()
 
 option(LATTICE_BUILD_TESTS "Use Catch2 to build some tests" OFF)
 if (LATTICE_BUILD_TESTS)
@@ -58,6 +65,12 @@ endif()
 add_executable(main main.cpp)
 target_link_libraries(main PRIVATE lattice)
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})
+
+find_package(Matplot++)
+if (Matplot++_FOUND)
+  message(STATUS "found matplot++")
+  target_link_libraries(main PRIVATE Matplot++::matplot)
+endif()
 
 function(lattice_copy_to_build_dir base)
   foreach(file IN LISTS ARGN)

@@ -6,9 +6,12 @@
 #include <complex>
 #include <array>
 #include <ranges>
+#include <print>
 #include <iostream>
 #include <fstream>
 #include <filesystem>
+#include <sstream>
+#include <iomanip>
 
 #include <Eigen/Eigen>
 
@@ -65,6 +68,28 @@ namespace lattice
 	inline void finish_log_iterations()
 	{
 		std::cout << std::endl << std::flush;
+	}
+
+	template <typename TContainer>
+	concept RangeContainer = std::ranges::range<TContainer> || std::ranges::view<TContainer>;
+	
+	template <RangeContainer TContainer>
+	std::string vec_to_str(TContainer const& vec, std::string const& delim=", ")
+	{
+	    std::ostringstream ss{};
+		auto it = std::ranges::begin(vec);
+		auto end = std::ranges::end(vec);
+
+		ss << std::setprecision(10) << std::scientific;
+		if (it != end) {
+			ss << *it;
+			++it;
+		}
+
+		for (; it != end; ++it)
+			ss << delim << *it;
+
+		return ss.str();
 	}
 
 
@@ -206,10 +231,10 @@ namespace lattice
 	std::pair<dvec,dvec> mcaverage_gluon_from_file(std::filesystem::path const& file);
 
 	// calculates W(r,t)
-	void calc_wrt(Mat3vec const& x);
+	dvec2 calc_wrt(Mat3vec const& x);
 	
 	// calculates the static quark-antiquark potential from the configurations in file
-	void potential(std::filesystem::path const& file);
+	std::vector<dvec2> potential(std::filesystem::path const& file);
 }
 
 
@@ -307,12 +332,11 @@ void lattice::save_configurations(TCallable&& updator, std::filesystem::path con
 		for (size_t i=0; i<N_cor; ++i)
 			updator(x);
 
-		// save somehow
 		for (Mat3& mat : x)
 			outfile.write(reinterpret_cast<char const*>(mat.data()), bytes_per_mat);
 	}
 	finish_log_iterations();
 
-	
+	std::println("configurations saved.");
 }
 

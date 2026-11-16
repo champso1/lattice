@@ -455,7 +455,7 @@ namespace lattice
 			return x;
 		};
 		
-		dvec W_plaq(N_cf, 0.0), W_rect(N_cf, 0.0);
+		dvec W_plaq(n_configs, 0.0), W_rect(n_configs, 0.0);
 		for (size_t alpha=0; alpha<n_configs; ++alpha) {
 			log_iterations(alpha+1, n_configs, "configuration loops");
 
@@ -464,19 +464,56 @@ namespace lattice
 			
 			W_plaq[alpha] = wilson_loop(x);
 			W_rect[alpha] = wilson_loop_rect(x);
-			// also grab the W(r,t) from here somehow
 		}
 		finish_log_iterations();
 	
 		return std::make_pair(W_plaq, W_rect);
 	}
 
-	void calc_wrt(Mat3vec const& x)
+	dvec2 calc_wrt([[maybe_unused]] Mat3vec const& x)
 	{
+		dvec2 wrts(Lsize-2, dvec(Lsize-2, 0.0));
+
+		auto gen_R = [&x](Site const& site, size_t mu, size_t r) -> Mat3 {
+			Mat3 R = Mat3::Identity();
+			for (size_t i=0; i<r; ++i) {
+				R = R*x[site.plus(i, mu).to_idx(mu)];
+			}
+			return R;
+		};
+		auto gen_T = [&x](Site const& site, size_t t) -> Mat3 {
+			Mat3 T = Mat3::Identity();
+			for (size_t i=0; i<t; ++i) {
+				T = T*x[site.plus(i, 3).to_idx(3)];
+			}
+			return T;
+		};
+
+		auto gp = rv::iota(size_t{0}, Lsize);
+		auto rt = rv::iota(size_t{1}, Lsize-1);
 		
+		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
+			Site site{xx,yy,zz,tt};
+			for (size_t mu=0; mu<3; ++mu) {
+				for (auto [r,t] : rv::cartesian_product(rt,rt)) {
+					Mat3 mat = gen_R(site, mu, r);
+					mat *= gen_T(site.plus(r, mu), t);
+					mat *= gen_R(site.plus(t, 3), mu, r).adjoint();
+					mat *= gen_T(site, t).adjoint();
+					wrts[r-1][t-1] += (1./3.)*mat.real().trace();
+				}
+			}
+		}
+
+		for (auto& row : wrts) {
+			for (double& val : row)
+				val /= grid_size*3;
+		}
+
+		return wrts;
 	}
 
-	void potential(std::filesystem::path const& file)
+	std::vector<dvec2> potential(std::filesystem::path const& file)
 	{
 		namespace fs = std::filesystem;
 		
@@ -497,6 +534,8 @@ namespace lattice
 				infile.read(reinterpret_cast<char*>(mat.data()), bytes_per_mat);
 			return x;
 		};
+
+		std::vector<dvec2> wrts{};
 		
 		for (size_t alpha=0; alpha<n_configs; ++alpha) {
 			log_iterations(alpha+1, n_configs, "configuration loops");
@@ -504,11 +543,11 @@ namespace lattice
 			Mat3vec x = read_next_config();
 
 			// calculate W(r,t) somehow
-			calc_wrt(x);
+			wrts.emplace_back(calc_wrt(x));
 		}
 		finish_log_iterations();
 
-		
+		return wrts;
 	}
 }
 
