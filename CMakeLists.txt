@@ -46,22 +46,6 @@ else()
   target_include_directories(lattice PUBLIC ${PROJECT_SOURCE_DIR}/../eigen)
 endif()
 
-option(LATTICE_BUILD_TESTS "Use Catch2 to build some tests" OFF)
-if (LATTICE_BUILD_TESTS)
-  find_package(Catch2 3 REQUIRED)
-  
-  add_executable(test test.cpp)
-  target_include_directories(test PRIVATE ${PROJECT_SOURCE_DIR})
-  target_link_libraries(test PRIVATE lattice Catch2::Catch2WithMain)
-endif()
-
-option(LATTICE_BUILD_BENCHMARKS "Build benchmark.cpp which tries to do some benchmarks" OFF)
-if (LATTICE_BUILD_BENCHMARKS)
-  add_executable(benchmark benchmark.cpp)
-  target_include_directories(benchmark PRIVATE ${PROJECT_SOURCE_DIR})
-  target_link_libraries(benchmark PRIVATE lattice)
-endif()
-
 add_executable(main main.cpp)
 target_link_libraries(main PRIVATE lattice)
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})

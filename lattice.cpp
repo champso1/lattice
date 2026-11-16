@@ -470,14 +470,20 @@ namespace lattice
 		return std::make_pair(W_plaq, W_rect);
 	}
 
-	dvec2 calc_wrt([[maybe_unused]] Mat3vec const& x)
+    dvec2 calc_wrt([[maybe_unused]] Mat3vec const& x)
 	{
-		dvec2 wrts(Lsize-2, dvec(Lsize-2, 0.0));
+		dvec2 wrts(Lsize/2, dvec(Lsize-2, 0.0));
 
 		auto gen_R = [&x](Site const& site, size_t mu, size_t r) -> Mat3 {
+			auto smear = [&](Site const& site, size_t mu, size_t i) -> Mat3 {
+				
+				
+			    return x[site.plus(i, mu).to_idx(mu)];
+			};
+			
 			Mat3 R = Mat3::Identity();
 			for (size_t i=0; i<r; ++i) {
-				R = R*x[site.plus(i, mu).to_idx(mu)];
+				R = R*smear(site,mu, i);
 			}
 			return R;
 		};
@@ -488,14 +494,13 @@ namespace lattice
 			}
 			return T;
 		};
-
 		auto gp = rv::iota(size_t{0}, Lsize);
-		auto rt = rv::iota(size_t{1}, Lsize-1);
-		
+		auto tview = rv::iota(size_t{1}, Lsize);
+		auto rview = rv::iota(size_t{1}, Lsize/2+1);
 		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
 			Site site{xx,yy,zz,tt};
 			for (size_t mu=0; mu<3; ++mu) {
-				for (auto [r,t] : rv::cartesian_product(rt,rt)) {
+				for (auto [r,t] : rv::cartesian_product(rview,tview)) {
 					Mat3 mat = gen_R(site, mu, r);
 					mat *= gen_T(site.plus(r, mu), t);
 					mat *= gen_R(site.plus(t, 3), mu, r).adjoint();

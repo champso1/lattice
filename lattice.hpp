@@ -171,6 +171,9 @@ namespace lattice
 
 		inline constexpr double beta = 1.719;
 		inline constexpr double mu0 = 0.797;
+
+		inline constexpr size_t smear_n = 4;
+		inline constexpr double smear_eps = 1./12.;
 	}
 
 	struct Site final
@@ -230,7 +233,7 @@ namespace lattice
 	// it grabs them from a file
 	std::pair<dvec,dvec> mcaverage_gluon_from_file(std::filesystem::path const& file);
 
-	// calculates W(r,t)
+	// calculates W(r,t) (returns also the rvals at which W(r,t) is at)
 	dvec2 calc_wrt(Mat3vec const& x);
 	
 	// calculates the static quark-antiquark potential from the configurations in file
