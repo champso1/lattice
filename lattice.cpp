@@ -472,18 +472,35 @@ namespace lattice
 
     dvec2 calc_wrt([[maybe_unused]] Mat3vec const& x)
 	{
-		dvec2 wrts(Lsize/2, dvec(Lsize-2, 0.0));
+		dvec2 wrts(Lsize-2, dvec(Lsize-2, 0.0));
 
 		auto gen_R = [&x](Site const& site, size_t mu, size_t r) -> Mat3 {
 			auto smear = [&](Site const& site, size_t mu, size_t i) -> Mat3 {
-				
-				
-			    return x[site.plus(i, mu).to_idx(mu)];
+				Mat3 bruh = x[site.plus(i, mu).to_idx(mu)];
+				for (size_t i=0; i<smear_n; ++i) {
+					Mat3 deltap2 = Mat3::Zero();
+					for (size_t rho=0; rho<4; ++rho) {
+						deltap2 += 1./(mu0*mu0*0.25*0.25) * (
+							x[site.to_idx(rho)] *
+							x[site.plus(1,rho).to_idx(mu)] *
+							x[site.plus(1, mu).to_idx(rho)].adjoint().eval()
+							
+							- 2.0*mu0*mu0*x[site.to_idx(mu)]
+							
+							+ x[site.minus(1, rho).to_idx(rho)].adjoint() *
+							x[site.minus(1, rho).to_idx(mu)]*
+							x[site.minus(1, rho).plus(1, mu).to_idx(rho)]
+						);
+					}
+					bruh = (Mat3::Identity() + smear_eps*0.25*0.25*deltap2)*bruh;
+				}
+			    return bruh;
 			};
 			
 			Mat3 R = Mat3::Identity();
 			for (size_t i=0; i<r; ++i) {
-				R = R*smear(site,mu, i);
+				R = R*x[site.plus(i,mu).to_idx(mu)];
+				// R = R*smear(site,mu,i);
 			}
 			return R;
 		};

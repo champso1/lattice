@@ -58,6 +58,9 @@ int main()
 		}
 	}
 	if constexpr (true) {
+		std::println("saving configurations for the regular action...");
+	}
+	if constexpr (false) {
 
 		{
 			auto flatten = [](std::vector<dvec2> const& vec) -> dvec2 {
@@ -89,13 +92,13 @@ int main()
 				return new_vec;
 			};
 			
-			auto datapath = std::filesystem::current_path()/"data"/"regular_action.bin";
+			auto datapath = std::filesystem::current_path()/"data"/"improved_action.bin";
 			auto wrts = potential(datapath);
 			auto wrts_flat = flatten(wrts);
 			auto wrts_flat_mean = column_mean(wrts_flat);
 			auto wrts_mean = unflatten(wrts_flat_mean, wrts[0][0].size());
 			
-			std::println("attempt at a verification of the plaquettes: {}",
+			std::println("attempt at a verification of the plaquettes (won't be the same if smearing): {}",
 				([&wrts]() -> double {
 					double val = 0.0;
 					for (size_t i=0; i<wrts.size(); ++i)
@@ -107,9 +110,11 @@ int main()
 			for (size_t r=0; r<wrts_mean.size(); ++r)
 				wr[r] = std::log(wrts_mean[r][2]/wrts_mean[r][3]);
 
-			auto X = rv::iota(size_t{1}, wr.size()-1) | std::ranges::to<dvec>();
-			matplot::scatter(X, wr);
-			// matplot::ylim({0., 2.5});
+			auto X = rv::iota(size_t{1}, wr.size()+1) | std::ranges::to<dvec>();
+			auto l = matplot::scatter(X, wr);
+			l->marker_face(true);
+			matplot::xlim({0, 4.5});
+			matplot::ylim({0., 2.5});
 			matplot::show();
 		}
 	}
