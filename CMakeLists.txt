@@ -28,8 +28,8 @@ else()
 endif()
 
 find_package(GSL REQUIRED)
-target_include_directories(lattice PRIVATE ${GSL_INCLUDE_DIRS})
-target_link_libraries(lattice PRIVATE ${GSL_LIBRARIES})
+target_include_directories(lattice PUBLIC ${GSL_INCLUDE_DIRS})
+target_link_libraries(lattice PUBLIC ${GSL_LIBRARIES})
 
 if (UNIX)
   find_package(TBB REQUIRED)

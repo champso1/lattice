@@ -470,72 +470,85 @@ namespace lattice
 		return std::make_pair(W_plaq, W_rect);
 	}
 
-    dvec2 calc_wrt([[maybe_unused]] Mat3vec const& x)
+	std::pair<dvec,dvec2> calc_wrt(Mat3vec const& x)
 	{
-		dvec2 wrts(Lsize-2, dvec(Lsize-2, 0.0));
-
-		auto gen_R = [&x](Site const& site, size_t mu, size_t r) -> Mat3 {
-			auto smear = [&](Site const& site, size_t mu, size_t i) -> Mat3 {
-				Mat3 bruh = x[site.plus(i, mu).to_idx(mu)];
-				for (size_t i=0; i<smear_n; ++i) {
-					Mat3 deltap2 = Mat3::Zero();
-					for (size_t rho=0; rho<4; ++rho) {
-						deltap2 += 1./(mu0*mu0*0.25*0.25) * (
-							x[site.to_idx(rho)] *
-							x[site.plus(1,rho).to_idx(mu)] *
-							x[site.plus(1, mu).to_idx(rho)].adjoint().eval()
-							
-							- 2.0*mu0*mu0*x[site.to_idx(mu)]
-							
-							+ x[site.minus(1, rho).to_idx(rho)].adjoint() *
-							x[site.minus(1, rho).to_idx(mu)]*
-							x[site.minus(1, rho).plus(1, mu).to_idx(rho)]
-						);
-					}
-					bruh = (Mat3::Identity() + smear_eps*0.25*0.25*deltap2)*bruh;
-				}
-			    return bruh;
-			};
-			
-			Mat3 R = Mat3::Identity();
-			for (size_t i=0; i<r; ++i) {
-				R = R*x[site.plus(i,mu).to_idx(mu)];
-				// R = R*smear(site,mu,i);
+		using rconfig_type = std::tuple<size_t,size_t,size_t>;
+		
+		auto [rvals,rconfigs] = ([]() -> std::pair<dvec,std::vector<rconfig_type>> {
+			auto rs = rv::iota(size_t{0},Lsize/2+1);
+			dvec rvals{};
+			std::vector<rconfig_type> rconfigs{};
+			for (auto [rx,ry,rz] : rv::cartesian_product(rs,rs,rs) | rv::drop(1)) {
+				double r = std::sqrt(rx*rx + ry*ry + rz*rz);
+				if (r > 4.0)
+					continue;
+				rconfigs.emplace_back(std::make_tuple(rx,ry,rz));
+				rvals.emplace_back(r);
 			}
+			return std::make_pair(rvals, rconfigs);
+		})();
+		auto rsize = rvals.size();
+		auto tsize = Lsize/2;
+		
+		dvec2 wrts(rsize, dvec(tsize, 0.0));
+
+		auto gen_R = [&x](Site site, rconfig_type rconfig) -> Mat3 {
+		    Mat3 R = Mat3::Identity();
+			// TODO: find some perhaps templated way to write this
+			// so that it can be unrolled by the compiler
+			// and not look disgusting like this
+			for (size_t r=0; r<std::get<0>(rconfig); ++r) {
+				R = R*x[site.to_idx(0)];
+				site = site.plus(1,0);
+			}
+			for (size_t r=0; r<std::get<1>(rconfig); ++r) {
+				R = R*x[site.to_idx(1)];
+				site = site.plus(1,1);
+			}
+			for (size_t r=0; r<std::get<2>(rconfig); ++r) {
+				R = R*x[site.to_idx(2)];
+				site = site.plus(1,2);
+			}
+		    
 			return R;
 		};
-		auto gen_T = [&x](Site const& site, size_t t) -> Mat3 {
+		auto gen_T = [&x](Site site, size_t t) -> Mat3 {
 			Mat3 T = Mat3::Identity();
 			for (size_t i=0; i<t; ++i) {
-				T = T*x[site.plus(i, 3).to_idx(3)];
+				T = T*x[site.to_idx(3)];
+				site = site.plus(1,3);
 			}
 			return T;
 		};
 		auto gp = rv::iota(size_t{0}, Lsize);
-		auto tview = rv::iota(size_t{1}, Lsize);
-		auto rview = rv::iota(size_t{1}, Lsize/2+1);
+		auto tvals = rv::iota(size_t{1}) | rv::take(tsize);
 		for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
 			Site site{xx,yy,zz,tt};
-			for (size_t mu=0; mu<3; ++mu) {
-				for (auto [r,t] : rv::cartesian_product(rview,tview)) {
-					Mat3 mat = gen_R(site, mu, r);
-					mat *= gen_T(site.plus(r, mu), t);
-					mat *= gen_R(site.plus(t, 3), mu, r).adjoint();
-					mat *= gen_T(site, t).adjoint();
-					wrts[r-1][t-1] += (1./3.)*mat.real().trace();
+			for (auto [r,rconfig] : rv::enumerate(rconfigs)) {
+				for (auto [t,tval] : rv::enumerate(tvals)) {
+					Mat3 mat = Mat3::Identity();
+					auto [rx,ry,rz] = rconfig;
+					Site rsite = site.plus(rx,0).plus(ry,1).plus(rz,2);
+						
+					mat *= gen_R(site, rconfig);
+				    mat *= gen_T(rsite, tval);
+					mat *= gen_R(site.plus(tval,3), rconfig).adjoint();
+					mat *= gen_T(site, tval).adjoint();
+						
+					wrts[r][t] += (1./3.)*mat.real().trace();
 				}
 			}
 		}
 
 		for (auto& row : wrts) {
 			for (double& val : row)
-				val /= grid_size*3;
+				val /= grid_size;
 		}
 
-		return wrts;
+		return std::make_pair(rvals,wrts);
 	}
 
-	std::vector<dvec2> potential(std::filesystem::path const& file)
+	std::pair<dvec,std::vector<dvec2>> potential(std::filesystem::path const& file)
 	{
 		namespace fs = std::filesystem;
 		
@@ -557,6 +570,7 @@ namespace lattice
 			return x;
 		};
 
+		dvec rvals{};
 		std::vector<dvec2> wrts{};
 		
 		for (size_t alpha=0; alpha<n_configs; ++alpha) {
@@ -564,12 +578,78 @@ namespace lattice
 
 			Mat3vec x = read_next_config();
 
-			// calculate W(r,t) somehow
-			wrts.emplace_back(calc_wrt(x));
+			auto [_rvals,wrt] = calc_wrt(x);
+			rvals = _rvals;
+			wrts.emplace_back(wrt);
 		}
 		finish_log_iterations();
 
-		return wrts;
+		return std::make_pair(rvals,wrts);
+	}
+
+
+	void smear_configurations(std::filesystem::path const& old_file, std::filesystem::path const& new_file)
+	{
+		namespace fs = std::filesystem;
+		
+		if (old_file.empty())
+			throw std::runtime_error("file cannot be empty");
+		if (!fs::exists(old_file))
+			throw std::runtime_error("file must exist");
+
+		std::ifstream infile(old_file, std::ios::binary);
+		size_t n_configs;
+		infile.read(reinterpret_cast<char*>(&n_configs), sizeof n_configs);
+
+		static constexpr size_t bytes_per_mat = sizeof(std::complex<double>) * 9;
+		
+		auto read_next_config = [&infile]() {
+			Mat3vec x(num_links, Mat3::Zero());
+			for (Mat3& mat : x)
+				infile.read(reinterpret_cast<char*>(mat.data()), bytes_per_mat);
+			return x;
+		};
+
+		std::ofstream outfile(new_file, std::ios::binary);
+		outfile.write(reinterpret_cast<char const*>(&n_configs), sizeof n_configs);
+
+		auto gp = rv::iota(size_t{0}, Lsize);
+		for (size_t alpha=0; alpha<n_configs; ++alpha) {
+			log_iterations(alpha+1, n_configs, "smearing configurations");
+			Mat3vec x = read_next_config();
+
+		    for (size_t i=0; i<smear_n; ++i) {
+				Mat3vec x_smeared = x;
+
+				for (auto [xx,yy,zz,tt] : rv::cartesian_product(gp,gp,gp,gp)) {
+					Site site{xx,yy,zz,tt};
+					for (size_t mu=0; mu<3; ++mu) {
+						Mat3 smeared = Mat3::Zero();
+						for (size_t rho=0; rho<3; ++rho) {
+							if (rho == mu)
+								continue;
+							
+							smeared +=
+								x[site.to_idx(rho)] *
+								x[site.plus(1,rho).to_idx(mu)] *
+								x[site.plus(1, mu).to_idx(rho)].adjoint().eval()
+							
+								- 2.0*mu0*mu0*x[site.to_idx(mu)] +
+							
+								x[site.minus(1, rho).to_idx(rho)].adjoint() *
+								x[site.minus(1, rho).to_idx(mu)]*
+								x[site.minus(1, rho).plus(1, mu).to_idx(rho)];
+						}
+							
+						x_smeared[site.to_idx(mu)] = x[site.to_idx(mu)] + smear_eps/(mu0*mu0)*smeared;
+					}
+				}
+				x = std::move(x_smeared);
+			}
+
+			for (Mat3& mat : x)
+				outfile.write(reinterpret_cast<char const*>(mat.data()), bytes_per_mat);
+		}
+		finish_log_iterations();
 	}
 }
-

@@ -3,12 +3,11 @@ set terminal pdf enhanced color notransparent
 set border lw 2
 set size ratio 0.65
 
-set output "dE.pdf"
-set xlabel "x" offset 0,0.7
-set ylabel "{/Symbol D}E" offset 2,0
+set output "out.pdf"
+set xlabel "r/a" offset 0,0.7
+set ylabel "aV(r)" offset 2,0
 
-set arrow 1 from graph 0, first 1 to graph 1, first 1 nohead linecolor "black" dt 2 lw 1
-set xrange [0:3.1]
-#set yrange [0.8:1.2]
+set xrange [0:4.5]
+set yrange [0:2.5]
 
-plot 'data.dat' with yerrorbars pt 7 ps 0.8
+plot 'out.dat' with yerrorbars pt 7 ps 0.8 title "data", 'fit.dat' with lines title "fit"

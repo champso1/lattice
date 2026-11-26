@@ -23,7 +23,7 @@ namespace lattice
 		inline constexpr double a = 1.0/2.0; // lattice spacing
 		inline constexpr double eps = 1.4; // acceptance parameter
 		inline constexpr size_t N_cor = 50; // number of iterations between measuring
-		inline constexpr size_t N_cf = 100; // number of configurations/paths
+		inline constexpr size_t N_cf = 500; // number of configurations/paths
 		inline constexpr size_t N_bootstrap = 100; // number of bootstrap configurations
 		inline constexpr double m = 1.0;
 		inline constexpr double w0 = 1.0;
@@ -171,9 +171,11 @@ namespace lattice
 
 		inline constexpr double beta = 1.719;
 		inline constexpr double mu0 = 0.797;
-
+		inline constexpr double a_gluon = 0.25;
 		inline constexpr size_t smear_n = 4;
 		inline constexpr double smear_eps = 1./12.;
+
+		inline constexpr size_t DIM_T = 3;
 	}
 
 	struct Site final
@@ -224,6 +226,9 @@ namespace lattice
 	// saves all configurations to disk to be loaded easier
 	template <typename TCallable>
 	void save_configurations(TCallable&& updater, std::filesystem::path const& file);
+
+	// smears configurations originally saved before
+	void smear_configurations(std::filesystem::path const& old_file, std::filesystem::path const& new_file);
 	
 	// actual algorithm to compute the expectation value of a x a and 2a x a wilson loops
 	template <typename TCallable>
@@ -234,10 +239,10 @@ namespace lattice
 	std::pair<dvec,dvec> mcaverage_gluon_from_file(std::filesystem::path const& file);
 
 	// calculates W(r,t) (returns also the rvals at which W(r,t) is at)
-	dvec2 calc_wrt(Mat3vec const& x);
+    std::pair<dvec,dvec2> calc_wrt(Mat3vec const& x);
 	
 	// calculates the static quark-antiquark potential from the configurations in file
-	std::vector<dvec2> potential(std::filesystem::path const& file);
+	std::pair<dvec,std::vector<dvec2>> potential(std::filesystem::path const& file);
 }
 
 
@@ -342,4 +347,3 @@ void lattice::save_configurations(TCallable&& updator, std::filesystem::path con
 
 	std::println("configurations saved.");
 }
-
