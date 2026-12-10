@@ -23,7 +23,7 @@ namespace lattice
 		inline constexpr double a = 1.0/2.0; // lattice spacing
 		inline constexpr double eps = 1.4; // acceptance parameter
 		inline constexpr size_t N_cor = 50; // number of iterations between measuring
-		inline constexpr size_t N_cf = 500; // number of configurations/paths
+		inline constexpr size_t N_cf = 100; // number of configurations/paths
 		inline constexpr size_t N_bootstrap = 100; // number of bootstrap configurations
 		inline constexpr double m = 1.0;
 		inline constexpr double w0 = 1.0;
