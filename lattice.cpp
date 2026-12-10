@@ -534,8 +534,11 @@ namespace lattice
 				    mat *= gen_T(rsite, tval);
 					mat *= gen_R(site.plus(tval,3), rconfig).adjoint();
 					mat *= gen_T(site, tval).adjoint();
-						
-					wrts[r][t] += (1./3.)*mat.real().trace();
+
+					// bruh...
+					auto r_idx = static_cast<std::size_t>(r);
+					auto t_idx = static_cast<std::size_t>(t);
+					wrts[r_idx][t_idx] += (1./3.)*mat.real().trace();
 				}
 			}
 		}
