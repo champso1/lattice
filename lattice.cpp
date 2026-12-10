@@ -480,8 +480,8 @@ namespace lattice
 			std::vector<rconfig_type> rconfigs{};
 			for (auto [rx,ry,rz] : rv::cartesian_product(rs,rs,rs) | rv::drop(1)) {
 				double r = std::sqrt(rx*rx + ry*ry + rz*rz);
-				if (r > 4.0)
-					continue;
+				// if (r > 4.0)
+					// continue;
 				rconfigs.emplace_back(std::make_tuple(rx,ry,rz));
 				rvals.emplace_back(r);
 			}

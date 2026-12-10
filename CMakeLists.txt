@@ -10,7 +10,7 @@ target_sources(lattice PUBLIC
   FILE_SET lattice_headers
   TYPE HEADERS
   BASE_DIRS ${PROJECT_SOURCE_DIR}
-  FILES lattice.hpp)
+  FILES lattice.hpp gnuplot.hpp)
 
 set(LATTICE_EXTRA_COMPILE_FLAGS "" CACHE STRING "Extra compile flags (semicolon separated)")
 option(LATTICE_MARCHNATIVE "Use -march=native" OFF)
@@ -49,6 +49,11 @@ endif()
 add_executable(main main.cpp)
 target_link_libraries(main PRIVATE lattice)
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})
+
+find_package(candia REQUIRED)
+add_executable(shape-function shape-function.cpp)
+target_link_libraries(shape-function PRIVATE lattice candia::candia)
+target_include_directories(shape-function PRIVATE ${PROJECT_SOURCE_DIR})
 
 find_package(Matplot++)
 if (Matplot++_FOUND)

@@ -7,7 +7,7 @@ set output "out.pdf"
 set xlabel "r/a" offset 0,0.7
 set ylabel "aV(r)" offset 2,0
 
-set xrange [0:4.5]
-set yrange [0:2.5]
+#set xrange [0:6]
+#set yrange [0:2.5]
 
-plot 'out.dat' with yerrorbars pt 7 ps 0.8 title "data", 'fit.dat' with lines title "fit"
+plot 'out.dat' with yerrorbars pt 7 ps 0.6 title "data", 'fit.dat' with lines title "fit"
