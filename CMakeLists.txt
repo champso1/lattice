@@ -50,15 +50,12 @@ add_executable(main main.cpp)
 target_link_libraries(main PRIVATE lattice)
 target_include_directories(main PRIVATE ${PROJECT_SOURCE_DIR})
 
-find_package(candia REQUIRED)
-add_executable(shape-function shape-function.cpp)
-target_link_libraries(shape-function PRIVATE lattice candia::candia)
-target_include_directories(shape-function PRIVATE ${PROJECT_SOURCE_DIR})
-
-find_package(Matplot++)
-if (Matplot++_FOUND)
-  message(STATUS "found matplot++")
-  target_link_libraries(main PRIVATE Matplot++::matplot)
+option(LATTICE_SHAPE_FUNCTIONS "Build the shape functions code. Requires candia for alpha_s" OFF)
+if (LATTICE_SHAPE_FUNCTIONS)
+  find_package(candia REQUIRED)
+  add_executable(shape-function shape-function.cpp)
+  target_link_libraries(shape-function PRIVATE lattice candia::candia)
+  target_include_directories(shape-function PRIVATE ${PROJECT_SOURCE_DIR})
 endif()
 
 function(lattice_copy_to_build_dir base)
@@ -79,6 +76,5 @@ if (LATTICE_BUILD_NOTES)
   add_latex_document(notes.tex
 	IMAGE_DIRS gfx/
 	TARGET_NAME notes)
-  set_property(TARGET notes_pdf PROPERTY COMPILER_FLAGS "-shell-escape")
 endif()
 

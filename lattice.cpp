@@ -4,18 +4,14 @@
 #include <cstdlib>
 #include <execution>
 #include <random>
-#include <ranges>
 #include <filesystem>
 #include <stdexcept>
+#include <ranges>
 namespace rv = std::views;
 
+// utils
 namespace lattice
 {
-	namespace
-	{
-		Mat3vec random_matrices{};
-	}
-
 	void log_iterations(size_t val, size_t end, std::string_view name)
 	{
 	    double ratio = static_cast<double>(val)/static_cast<double>(end);
@@ -88,10 +84,16 @@ namespace lattice
 		return sd;
 	}
 
+}
+
+namespace lattice
+{
+
 	// computes the dE array from the G_avg array
 	// dE is an array of size N-1 since we avoid the endpoint
 	dvec compute_dE(std::vector<double> const& G_mean) {
-	
+		using namespace consts;
+		
 		return G_mean
 			| rv::adjacent_transform<2>(
 				[](double g0, double g1) {
@@ -100,17 +102,18 @@ namespace lattice
 			| std::ranges::to<dvec>();
 	}
 
-
-
-
 	double S1(int j, dvec const& x)
 	{
+		using namespace consts;
+		
 		auto jp = (j+1)%N;
 		auto jm = (j+N-1)%N;
 		return a*x[j]*x[j]/2.0 + x[j]*(x[j] - x[jp] - x[jm])/a;
 	}
 	double S2(int j, dvec const& x)
 	{
+		using namespace consts;
+		
 		auto jp1 = (j+1)%N;
 		auto jm1 = (j+N-1)%N;
 		auto jp2 = (j+2)%N;
@@ -120,12 +123,16 @@ namespace lattice
 
 	double S3(int j, dvec const& x)
 	{
+		using namespace consts;
+		
 		auto jp = (j+1)%N;
 		auto jm = (j+N-1)%N;
 		return m*x[j]*(-24.*x[jm] + (24. + 12.*a*a*w0*w0 + power<4>(a)*power<4>(w0))*x[j] - 24.*x[jp])/(24.*a);
 	}
 	double S4(int j, dvec const& x)
 	{
+		using namespace consts;
+		
 		auto jp = (j+1)%N;
 		auto jm = (j+N-1)%N;
 		return (m*x[j]*(-96.*x[jm] + 4.*(24. + a*a*w0*w0*(12. + a*w0*(-6.*c + a*w0)))*x[j] + a*a*c*m*power<3>(w0)*(48. + a*a*w0*w0*(16. + 3*a*c*w0))*power<3>(x[j]) + 16.*power<4>(a)*c*c*m*m*power<6>(w0)*power<5>(x[j]) - 96.*x[jp]))/(96.*a);
@@ -134,6 +141,8 @@ namespace lattice
 
 	double compute_G(dvec const& x, int n)
 	{
+		using namespace consts;
+		
 		double res{};
 		for (size_t j=0; j<N; ++j)
 			res += x[j]*x[(j+n)%N];
@@ -141,13 +150,23 @@ namespace lattice
 	}
 	double compute_G2(dvec const& x, int n)
 	{
+		using namespace consts;
+		
 		double res{};
 		for (size_t j=0; j<N; ++j)
 			res += power<3>(x[j])*power<3>(x[(j+n)%N]);
 		return res/N;
 	}
-	
+}	
 
+
+namespace lattice
+{
+	namespace
+	{
+		Mat3vec random_matrices{};
+	}
+	
 	constexpr std::array<Mat3, 8> gell_mann() {
 		
 		const cd I(0, 1);
@@ -190,6 +209,8 @@ namespace lattice
 
 	void generate_su3_matrices()
 	{
+		using namespace consts_gluon;
+		
 		auto lam = gell_mann();
 		for ([[maybe_unused]] size_t i=0; i<N_random_matrices; ++i) {
 			random_matrices.emplace_back(random_su3(eps_su3, lam));
@@ -207,6 +228,8 @@ namespace lattice
 
 	int Site::to_idx(int mu) const
 	{
+		using namespace consts_gluon;
+		
 		size_t idx = 0;
 		std::array<size_t, N_dim_grid> points{x, y, z, t};
 		for (size_t i=0; i<N_dim_grid; ++i)
@@ -216,6 +239,8 @@ namespace lattice
 	
 	Site Site::plus(int amount, int mu) const
 	{
+		using namespace consts_gluon;
+		
 		switch (mu)
 		{
 			case 0: return Site{(x+amount)%Lsize, y, z, t}; break;
@@ -229,6 +254,8 @@ namespace lattice
 	
 	Site Site::minus(int amount, int mu) const
 	{
+		using namespace consts_gluon;
+		
 		switch (mu)
 		{
 			case 0: return Site{(x+Lsize-amount)%Lsize, y, z, t}; break;
@@ -242,6 +269,8 @@ namespace lattice
 
 	double wilson_loop(Mat3vec const& x)
 	{
+		using namespace consts_gluon;
+		
 		static constexpr double norm_fac = grid_size*6;
 			
 	    auto gp = rv::iota(size_t{0}, Lsize);
@@ -265,6 +294,8 @@ namespace lattice
 
 	double wilson_loop_rect(Mat3vec const& x)
 	{
+		using namespace consts_gluon;
+		
 		static constexpr double norm_fac = grid_size*6;
 			
 	    auto gp = rv::iota(size_t{0}, Lsize);
@@ -291,6 +322,8 @@ namespace lattice
 
 	Mat3 calc_gamma(Mat3vec const& x, Site const& site, int mu)
 	{
+		using namespace consts_gluon;
+		
 		Mat3 gamma = Mat3::Zero();
 		for (size_t nu=0; nu<N_dim_dirs; ++nu) {
 			if (nu == static_cast<size_t>(mu))
@@ -309,6 +342,8 @@ namespace lattice
 
 	Mat3 calc_gamma_improved(Mat3vec const& x, Site const& site, int mu)
 	{
+		using namespace consts_gluon;
+		
 		auto calc_plaq_contribs = [&x](int mu, int nu, Site const& site) -> Mat3 {
 			Mat3 plaq_contribs = Mat3::Zero();
 
@@ -379,6 +414,7 @@ namespace lattice
 
 	void update_gluon(Mat3vec& x)
 	{
+		using namespace consts_gluon;
 		namespace rv = std::views;
 
 		// gp for grid points
@@ -407,6 +443,7 @@ namespace lattice
 
 	void update_gluon_improved(Mat3vec& x)
 	{
+		using namespace consts_gluon;
 		namespace rv = std::views;
 
 		// gp for grid points
@@ -435,6 +472,7 @@ namespace lattice
 
 	std::pair<dvec,dvec> mcaverage_gluon_from_file(std::filesystem::path const& file)
 	{
+		using namespace consts_gluon;
 		namespace fs = std::filesystem;
 		
 		if (file.empty())
@@ -472,6 +510,8 @@ namespace lattice
 
 	std::pair<dvec,dvec2> calc_wrt(Mat3vec const& x)
 	{
+		using namespace consts_gluon;
+		
 		using rconfig_type = std::tuple<size_t,size_t,size_t>;
 		
 		auto [rvals,rconfigs] = ([]() -> std::pair<dvec,std::vector<rconfig_type>> {
@@ -553,6 +593,7 @@ namespace lattice
 
 	std::pair<dvec,std::vector<dvec2>> potential(std::filesystem::path const& file)
 	{
+		using namespace consts_gluon;
 		namespace fs = std::filesystem;
 		
 		if (file.empty())
@@ -593,6 +634,7 @@ namespace lattice
 
 	void smear_configurations(std::filesystem::path const& old_file, std::filesystem::path const& new_file)
 	{
+		using namespace consts_gluon;
 		namespace fs = std::filesystem;
 		
 		if (old_file.empty())

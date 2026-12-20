@@ -1,5 +1,4 @@
 #include "lattice.hpp"
-#include <filesystem>
 using namespace lattice;
 
 #include <fstream>
@@ -9,8 +8,6 @@ using namespace lattice;
 #include <iostream>
 #include <print>
 namespace rv = std::views;
-
-#include <matplot/matplot.h>
 
 #include <gsl/gsl_rng.h>
 #include <gsl/gsl_randist.h>
@@ -46,8 +43,8 @@ int main()
 		std::println("average for a x a wilson loops (improved action):  {} +- {}", row_mean(W_plaq), row_std(W_plaq));
 		std::println("average for 2a x a wilson loops (improved action): {} +- {}", row_mean(W_rect), row_std(W_rect));
 	}
-	if constexpr (false) {
-		if constexpr (false) {
+	if constexpr (true) {
+	    {
 			std::println("saving configurations for the regular action...");
 			auto datapath = std::filesystem::current_path()/"data"/"regular_action.bin";
 			save_configurations(update_gluon, datapath);
@@ -74,9 +71,9 @@ int main()
 			std::println("average for 2a x a wilson loops (improved action): {} +- {}", row_mean(W_rect), row_std(W_rect));
 		}
 	}
-	if constexpr (false) {
+	if constexpr (true) {
 		std::println("smearing configurations to help calculate W(r,t)...");
-	    if constexpr (false)  {
+	 {
 			std::println("smearing regular action configurations to help calculate W(r,t)...");
 			auto datapath = std::filesystem::current_path()/"data"/"regular_action.bin";
 			auto datapath_smeared = std::filesystem::current_path()/"data"/"regular_action_smeared.bin";
@@ -90,6 +87,9 @@ int main()
 		}
 	}
 	if constexpr (true) {
+		using namespace consts_gluon;
+		
+		std::println("running V(r) calculation...");
 		
 		auto flatten = [](std::vector<dvec2> const& vec) -> dvec2 {
 			auto dim1size = vec.size();
@@ -286,6 +286,8 @@ static int fit_fn_fdf([[maybe_unused]] gsl_vector const* x, void* data, gsl_matr
 template <typename TCallableG, typename TCallableS>
 static void simulate(TCallableG&& G, TCallableS&& S)
 {
+	using namespace consts;
+	
 	auto G_vals = MCaverage(G, S);
 	auto G_mean = column_mean(G_vals);
 	auto dE = compute_dE(G_mean);

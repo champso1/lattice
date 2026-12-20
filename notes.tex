@@ -5,7 +5,6 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{mathtools}
-\usepackage{minted}
 \usepackage{xcolor}
 \definecolor{nicered}{rgb}{0.5,0.,0.}
 \definecolor{nicegreen}{rgb}{0.,0.5,0.}
@@ -31,9 +30,10 @@
 }
 
 % math macros
-\newcommand{\tr}{\rm Tr \,}
-\newcommand{\re}{\rm Re \,}
+\newcommand{\tr}{\mathrm{Tr} \,}
+\newcommand{\re}{\mathrm{Re} \,}
 \newcommand{\vv}[1]{\bm{\mathbf{#1}}}
+\newcommand{\vvh}[1]{\vv{\hat{#1}}}
 \newcommand{\dd}[1]{\mathrm{d}{#1}}
 \newcommand{\ddp}[1]{\partial{#1}}
 \newcommand{\mat}[1]{\hat{\vv{#1}}}
@@ -46,7 +46,7 @@
 \section{Quantum Intro}
 \label{sec:qm-intro}
 
-Before we even get to calculations, it is porbably helpful to try and figure out what we are even interested in, in the first place. One such thing we might be interested in is the energy spectrum of a system. As a starting point, we might want to determine the first excited state of a system, or more accurately, the change in energy from the first excited state to the next.
+Before we even get to calculations, it is probably helpful to try and figure out what we are even interested in, in the first place. One such thing we might be interested in is the energy spectrum of a system. As a starting point, we might want to determine the first excited state of a system, or more accurately, the change in energy from the first excited state to the next.
 
 Determining this information usually involves evaluating a correlator, since we need some info about the time-dependence of the system (which is why we don't consider just a single expectation value):
 
@@ -84,7 +84,7 @@ Another issue has arisen: we now are limited to a single state $\ket{\chi}$, whi
   \braket{0|\hat{O}|0} = \lim_{t \rightarrow \text{large}} \frac{\tr e^{-\hat{H}t}\hat{O}e^{-\hat{H}t}}{\tr e^{-2\hat{H}t}} \equiv \lim_{T \rightarrow \text{large}} = \frac{\tr e^{-\hat{H}T}\hat{O}}{Z}
 \end{equation}
 
-where we have defined the total time $T=2t$, since due to the properties of the trace, we can move operators around. Importantly, this means that this is the only time that matters. We have sort of generated time-translation invariance for free, which is quite nice. We have also defined the QM analog to the statistical mechanics partition function
+where we have defined the total time $T=2t$, since due to the properties of the trace, we can move operators around cyclically. Importantly, this means that this is the only time that matters. We have sort of generated time-translation invariance for free, which is quite nice. We have also defined the QM analog to the statistical mechanics partition function
 
 \begin{equation}
   Z = \tr e^{-HT},
@@ -111,10 +111,10 @@ Here is where we can recognize the important of the operator $\hat{O}$ we choose
 The last connection here is that the trace is basis-independent, and can be evaluated in whatever best suits your system. For us, that will be the path integral, as we will very shortly see. If we choose our basis as the field eigenstates $\ket{\phi}$, then insert $N$ infinitesimal Hamiltonian operators and identity relations, we arrive at the path integral representation of the trace:
 
 \begin{equation}
-  C_T(t) = \frac{\int\mathcal{D}\phi \, \hat{O}[\phi(t)]\hat{O}^{\dagger}[\phi(0)]e^{-S_{\mathrm{E}}[\phi]}}{\int\mathcal{D}\phi \, e^{-S_{\mathrm{E}}[\phi]}}.
+  C_T(t) = \frac{\int\mathcal{D}\phi \, \hat{O}[\phi(t)]\hat{O}^{\dagger}[\phi(0)]e^{-S_{\mathrm{E}}[\phi]}}{\int\mathcal{D}\phi \, e^{-S_{\mathrm{E}}[\phi]}},
 \end{equation}
 
-The general result, then is that if we want to find the expectation value of any generic operator (which can itself be several operators) $\hat{\Gamma}[\phi]$, we find
+where importantly we are remaining in the classical picture, wherein $S_\mathrm{E}$ is the Euclidean action. The general result, then is that if we want to find the expectation value of any generic operator (which can itself may be several operators) $\hat{\Gamma}[\phi]$, we find
 
 \begin{equation}
   C_T(t) = \frac{\int\mathcal{D}\phi \, \hat{\Gamma}[\phi] e^{-S_{\mathrm{E}}[\phi]}}{\int\mathcal{D}\phi \, e^{-S_{\mathrm{E}}[\phi]}}.
@@ -123,9 +123,11 @@ The general result, then is that if we want to find the expectation value of any
 This is why we formulated this in terms of path integrals: we can interpret the above equation as a weighted average of $\hat{\Gamma}$ over all possible paths, with probability density $P[\phi] = e^{-S_E[\phi]}$. Assuming we have some large set of paths distributed in this way, then we can approximate
 
 \begin{equation}
-  C(t) \approx \frac{1}{N_{\mathrm{cf}}}\sum_i \hat{\Gamma}[\phi].
+  C(t) \approx \frac{1}{N_{\mathrm{cf}}}\sum_i \hat{\Gamma}[\phi]
   \label{eq:weighted-sum}
 \end{equation}
+
+by picking from the set of configurations at random.
 
 \section{Computational Details}
 \label{sec:computational-details}
@@ -135,7 +137,7 @@ We now discuss some computational details to actually evaluate Eq.~\eqref{eq:wei
   x^{(\alpha)} \equiv \set{x_0^{(\alpha)} \ x_1^{(\alpha)} \ \ldots \ x_{N-1}^{(\alpha)}}, \quad \alpha=1,2,\ldots,N_{\mathrm{cf}}.
 \end{equation}
 
-These paths should be generated such that the probability of obtaining a path $x^{(\alpha)}$ is $P[x^{(\alpha)}] = e^{-S[x^{(\alpha)}]}$ (we have dropped the Euclidean subscript from now on). We have also defined these on a time grid of size $N$, where
+These paths should be generated such that the probability of obtaining a path $x^{(\alpha)}$ is $P[x^{(\alpha)}] = e^{-S[x^{(\alpha)}]}$ (we have dropped the Euclidean subscript on the action from now on). We have also defined these on a time grid of size $N$, where
 
 \begin{equation}
   t_j = t_i + ja, \quad j=0,1,\ldots,N,
@@ -151,9 +153,9 @@ Note that we do not include an $x_N^{(\alpha)}$ in the configuration, since we a
 
 \subsection{Generating the Configurations}
 \label{sec:generating-configurations}
-Generating the configurations according to $e^{-S[x]}$ is a bit involved. The best way to do it is to utilize the Metropolis algorithm. Here, we start with some arbitrary initial path $x^{(0)}$, and progressively modify it with the correct prescription to retain the correct probability density, to produce the next random path $x^{(1)}$. This is then repeated until we have enough paths.
+Generating the configurations according to $e^{-S[x]}$ is a bit involved. The simplest way to do it is to utilize the Metropolis algorithm. Here, we start with some arbitrary initial path $x^{(0)}$, and progressively modify it with the correct prescription to retain the correct probability density, to produce the next random path $x^{(1)}$. This is then repeated until we have enough paths.
 
-For a given path, we update the $x_j$ point by doing the following:
+For a given path, we update the $x_j$ point by point by doing the following:
 
 \begin{itemize}
 \item Generate a random number $\zeta$ with uniform probability between some acceptance parameter $-\epsilon$ and $\epsilon$.
@@ -187,7 +189,7 @@ where the $1/2$ comes from the fact that, since we have $F_{\mu\nu}^2$, the full
 
 and the trace is cyclic (the terms between $F_{\mu\nu}$s cancel on their own, too).
 
-Naively, to represent gluons, we want to place the gauge field $A_{\mu}$ on the lattice. However, it turns out it's much better for gauge invariance to specify, rather than the fields, \textbf{link variables} on the links \textit{between} the fields, which are defined as the line integral of $A_{\mu}$ on the link path:
+Naively, to represent gluons, we want to place the gauge field $A_{\mu}$ on the lattice. However, it turns out it's much better for gauge invariance to specify, rather than the fields, \textbf{link variables} on the links \textit{between} the sites, which are defined as the line integral of $A_{\mu}$ on the link path:
 
 \begin{equation}
   U_{\mu}(x) = \mathcal{P} \exp\left( -ig\int_{x}^{x+a\hat{\mu}} A{\cdot}\dd{y} \right),
@@ -240,6 +242,7 @@ so it is clear that this construction of Wilson loops will remain gauge-invarian
 
 \begin{equation}
   P_{\mu\nu}(x) = \frac{1}{3}\re\tr\left( U_{\mu}(x)U_{\nu}(x+a\hat{\mu})U^{\dagger}_{\mu}(x+a\hat{\mu}+a\hat{\nu})U^{\dagger}_{\nu}(x) \right).
+  \label{eq:plaquette}
 \end{equation}
 
 If we then define the so-called Wilson action:
@@ -287,6 +290,92 @@ gives a continuum Lagrangian that preproduces the classical one up to $\mathcal{
   S = \int\dd{}^4x \, \sum_{\mu\nu} \frac{1}{2} \tr{F_{\mu\nu}^2} + \mathcal{O}(a^4).
 \end{equation}
 
+\subsection{Tadpole Improvements}
 
+This whole topic is somewhat confusing to me, so I am just going to quote the two necessary results used in subsequent sections, which are the modifications to the actions using tadpole improvements. The tadpole-improved Wilson action is given by:
+
+\begin{equation}
+  S_{\mathrm{Wil}} = -\tilde{\beta}\sum_{x,\mu>\nu} \frac{P_{\mu\nu}}{\mu_0^4},
+  \label{eq:tadpoled-wilson-action}
+\end{equation}
+
+and the tadpole-improved improved action (double-improved) is given by:
+
+\begin{equation}
+  S = -\beta \sum_{x,\mu>\nu} \left\{ \frac{5}{3}\frac{P_{\mu\nu}}{\mu_0^4} - \frac{R_{\mu\nu} + R_{\nu\mu}}{12\mu_0^6} \right\},
+  \label{eq:tadpoled-improved-action}
+\end{equation}
+
+where, for Eq.~\eqref{eq:tadpoled-wilson-action}, $\beta = \tilde{\beta}/\mu_0^4 \approx 5.5$ to achieve the $\sim \qty{0.25}{\femto\meter}$, and in Eq.~\eqref{eq:tadpoled-improved-action}, $\beta = 1.719$ and $\mu_0 = 0.797$ to achieve the same.
+
+
+\subsection{Computational Details}
+
+How can we implement the above information into our program for computing things on the lattice? There are really only a handful of modifications necessary to the Metropolis algorithm as written in the 1D case to work for gluons. The first is obviously to generate configurations according to a 4D spacetime grid, with each element being an $SU(3)$ matrix corresponding to a link variable. Actually, each spacetime grid point has \textit{four} associated link matrices, one for each spacetime direction one can go from that grid point.
+
+The second change is to use the new actions, given in Eqns.~\eqref{eq:tadpoled-wilson-action},~\eqref{eq:tadpoled-improved-action}, where again we note the computational benefit that the action is fairly local, the effect of which is particularly relevant here due to the exponentially larger number of sites in the lattice.
+
+Lastly, we need something to measure. We had propagators in the previous case, and in this case we can measure expectation values of Wilson loops of various sizes. The $a{\times}a$ Wilson loop is just the plaquette, Eq.~\eqref{eq:plaquette}, with $a$ being the lattice spacing, and a $2a{\times}a$ Wilson loop is a very simple extension of that.
+
+However, updating configurations is not quite as simple as just plugging in a new action, since we are updating matrices. More importantly, we are updating $SU(3)$ matrices, and they certainly must \textit{stay} $SU(3)$ matrices for things to work out correctly. This is fine, so long as we choose to update link variables $U$ with another $SU(3)$ matrix $M$, i.e. we do
+
+\begin{equation}
+  U_\mu \rightarrow MU_\mu.
+\end{equation}
+
+The task now is to random $SU(3)$ matrices $M$ such that the new link variable is accepted with the right probability, since again we don't want too few or too many proposals to be accepted/rejected. Even better is to generate a large enough pool once at the beginning of the program and just pick from there at random. The way that this can be achieved is to exponentiate the algebra, using the Gell-Mann matrices, incorporating an additional $\epsilon$ factor to tune essentially how far from the identity the generated matrices are, with the purpose again being to get the right number of accepted proposal updates.
+
+\subsection{Static Quark-Antiquark Potential}
+
+The last thing we can do here is to compute the static quark-antiquark potential $V(r)$. This is actually fairly simple to look at, as we are considering the Green's function or propagator for a nonrelativistic quark in a background gauge field $A_\mu$, which is satisfies:
+
+\begin{equation}
+  \left( D_t - \frac{\vv{D}^2}{2M} \right)G(x) = \delta^{(4)}(x),
+\end{equation}
+
+where $D_\mu = \partial_\mu - igA_\mu(x)$ is the covariant derivative. Taking $M \rightarrow \infty$ corresponding to the static quark limit, we can actually solve this for $G$ to get
+
+\begin{equation}
+  G_{\infty}(\vv{x},t) = \left[ \mathcal{P} e^{-i\int_0^t\dd{t}\, A_0(\vv{x},t)} \right]^\dagger \delta^{(3)}(x),
+\end{equation}
+
+which can be represented on the lattice as yet another product of link matrices:
+
+\begin{equation}
+  G_{\infty}(\vv{x},t) = U^\dagger_t(\vv{x},t-a)U^\dagger_t(\vv{x},t-2a){\ldots}U^\dagger_t(\vv{x},0),
+\end{equation}
+
+and the propagation of static quarks is given by $G_{\infty}^\dagger$. These two things compose a piece of $r{\times}t$ Wilson loops, given by $W(r,t)$ (which notably can be coplanar), then find $V(r)$ by recognizing first that
+
+\begin{equation}
+  W(r,t) \rightarrow \mathrm{const}\, e^{-V(r)t}
+\end{equation}
+
+for large $t$, then after computing $W(r,t)$ for a number of $t$ values, we take the large-$t$ limit to get:
+
+\begin{equation}
+  \ln(W(r,t)/W(r,t+a)) \rightarrow aV(r).
+\end{equation}
+
+There is ome more thing that can help, which is to smear the configurations in the spatial direction on which we are calculating $W(r,t)$:
+
+\begin{equation}
+  \tilde{U}_\mu(x) = \left( 1 + \epsilon a^2\Delta^{(2)} \right)U_\mu(x).
+\end{equation}
+
+The $\Delta^{(2)}$ works in the following way:
+
+\begin{equation}
+  \Delta^{(2)}U_\mu(x) = \sum_{\rho \neq \mu,t} \Delta^{(2)}_\rho U_\mu,
+\end{equation}
+
+and
+
+\begin{align}
+  \Delta^{(2)}_\rho U_\mu(x) = \frac{1}{\mu_0^2a^2}(&U_\rho(x)U_\mu(x+a\vvh{\rho})U_\rho^\dagger(x+a\vv{\mu}) - 2\mu_0^2U_\mu(x) \nonumber\\
+  &+ U_\rho^\dagger(x-a\vvh{\rho})U_\mu(x-a\vvh{\rho})U_\rho(x-a\vvh{\rho}+a\vvh{\mu})).
+\end{align}
+
+For the purposes of the code, $\epsilon$ is yet again another tuning parameter to control how smeared the configurations are, and we perform this 4 separate times.
 
 \end{document}

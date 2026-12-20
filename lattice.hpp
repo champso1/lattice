@@ -1,23 +1,20 @@
 #pragma once
 
+#include "utils.hpp"
+
 #include <cmath>
-#include <vector>
-#include <random>
 #include <complex>
 #include <array>
-#include <ranges>
 #include <print>
-#include <iostream>
 #include <fstream>
 #include <filesystem>
-#include <sstream>
-#include <iomanip>
 
 #include <Eigen/Eigen>
 
 namespace lattice
 {
-	namespace
+	// 1D constants
+	namespace consts
 	{
 		inline constexpr size_t N = 20; // lattice size
 		inline constexpr double a = 1.0/2.0; // lattice spacing
@@ -25,90 +22,66 @@ namespace lattice
 		inline constexpr size_t N_cor = 50; // number of iterations between measuring
 		inline constexpr size_t N_cf = 100; // number of configurations/paths
 		inline constexpr size_t N_bootstrap = 100; // number of bootstrap configurations
+
 		inline constexpr double m = 1.0;
 		inline constexpr double w0 = 1.0;
 		inline constexpr double c = 2.05;
+	}
+
+	// 4D gluon constants
+	namespace consts_gluon
+	{
+		inline constexpr size_t N = 20; // lattice size
+		inline constexpr double a = 0.25; // lattice spacing
+		inline constexpr double eps = 1.4; // acceptance parameter
+		inline constexpr size_t N_cor = 50; // number of iterations between measuring
+		inline constexpr size_t N_cf = 100; // number of configurations/paths
+		inline constexpr size_t N_bootstrap = 100; // number of bootstrap configurations
+		inline constexpr size_t N_hits = 10; // number of times to update a link before moving on (not = 1 unlike 1d)
 		
-		inline constexpr char const* ANSI_COLOR_RED =         "\x1b[31m";
-		inline constexpr char const* ANSI_COLOR_GREEN =       "\x1b[32m";
-		inline constexpr char const* ANSI_COLOR_YELLOW =      "\x1b[33m";
-		inline constexpr char const* ANSI_COLOR_BLUE =        "\x1b[34m";
-		inline constexpr char const* ANSI_COLOR_MAGENTA =     "\x1b[35m";
-		inline constexpr char const* ANSI_COLOR_CYAN =        "\x1b[36m";
-		inline constexpr char const* ANSI_COLOR_RESET =       "\x1b[0m";
-		inline constexpr char const* ANSI_LINEFEED_CLEAR =    "\033[2K";
-		inline constexpr std::string_view loading_block("█");
+		inline constexpr size_t N_random_matrices = 50;
+		inline constexpr double eps_su3 = 0.3; // acceptance parameter for the generation of the random SU(3) matrices
+
+		// we want a 4D lattice with spacing ~0.25fm
+		// 8 sides, each dim of total length 2fm achieves this
+		// each site has four "owned" links, one for each direction
+		// would ordinarily have a positive and negative link for each dir,
+		// but the negative one is the positive from another site
+		// total number of SU(3) matrices therefore is: 8^4*4.
+		
+		inline constexpr size_t Lsize = 8;
+		inline constexpr size_t N_dim_grid = 4; // number of dimensions for the lattice
+		inline constexpr size_t N_dim_dirs = 4; // number of links each site "owns"x
+		inline constexpr size_t grid_size = power<4>(Lsize); // total size of the grid
+		inline constexpr size_t num_links = power<4>(Lsize)*N_dim_dirs; // total number of links
+		inline constexpr std::array<size_t, N_dim_grid> grid_strides{
+			N_dim_dirs*power<3>(Lsize),
+			N_dim_dirs*power<2>(Lsize),
+			N_dim_dirs*power<1>(Lsize),
+			N_dim_dirs};
+		
+		inline constexpr double beta_mu0 = 5.5;
+		inline constexpr double beta = 1.719;
+		inline constexpr double mu0 = 0.797;
+		inline constexpr size_t smear_n = 4; // number of times to smear
+		inline constexpr double smear_eps = 1./12.;
+
+		enum DimIndices : size_t
+		{
+			DIM_X,
+			DIM_Y,
+			DIM_Z,
+			DIM_T,
+		};
+
 	}
-
-	using dvec = std::vector<double>;
-	using dvec2 = std::vector<dvec>;
-	using cd   = std::complex<double>;
-	using Mat3 = Eigen::Matrix3cd;
-	using Mat3vec = std::vector<Eigen::Matrix3cd>;
-	using Mat3vec2 = std::vector<Mat3vec>;
-	
-	template <typename T, size_t... N>
-	inline constexpr T _power_impl(T in, std::integer_sequence<size_t,N...>)
-	{
-		return (((void)N, in) * ...);
-	}
-
-	template <size_t N, typename T>
-	inline constexpr T power(T in)
-	{
-		if constexpr (N == 0)
-			return T(1);
-		else if constexpr (N == 1)
-			return in;
-		else 
-			return _power_impl(in, std::make_integer_sequence<size_t,N>{});
-	}
-
-	void log_iterations(size_t val, size_t end, std::string_view name);
-	inline void finish_log_iterations()
-	{
-		std::cout << std::endl << std::flush;
-	}
-
-	template <typename TContainer>
-	concept RangeContainer = std::ranges::range<TContainer> || std::ranges::view<TContainer>;
-	
-	template <RangeContainer TContainer>
-	std::string vec_to_str(TContainer const& vec, std::string const& delim=", ")
-	{
-	    std::ostringstream ss{};
-		auto it = std::ranges::begin(vec);
-		auto end = std::ranges::end(vec);
-
-		ss << std::setprecision(10) << std::scientific;
-		if (it != end) {
-			ss << *it;
-			++it;
-		}
-
-		for (; it != end; ++it)
-			ss << delim << *it;
-
-		return ss.str();
-	}
+}
 
 
-	inline std::mt19937 gen(std::random_device{}());
-	
-	// generates random double uniformly between min-max
-	inline double gen_rand_uniform(double min, double max)
-	{
-		static std::uniform_real_distribution<> uniform_dist(0.,1.);
-		return min + (max-min)*uniform_dist(gen);
-	}
 
-	// generates random double between 0-1 normal distribution
-	inline double gen_rand_normal()
-	{
-		static std::normal_distribution<> normal_dist(0.,1.);
-		return normal_dist(gen);
-	}
-
+// utils
+namespace lattice
+{
 	// computes mean of array of values
 	double row_mean(dvec const& v);
 	// computes std of array of values
@@ -117,6 +90,15 @@ namespace lattice
 	dvec column_mean(dvec2 const& G);
 	// computes the standard deviation over the columns of a 2D array, similar to np.std(G, axis=0)
 	dvec column_std(dvec2 const& G);
+}
+
+
+// ==============================
+// 1D stuff
+// ==============================
+namespace lattice
+{
+	
 	// computes the dE array from the G_avg array
 	// dE is an array of size N-1 since we avoid the endpoint
 	dvec compute_dE(dvec const& G_mean);
@@ -139,45 +121,24 @@ namespace lattice
 	// actual algorithm to compute the expectation value of the propagator G
 	template <typename TCallableG, typename TCallableS>
 	dvec2 MCaverage(TCallableG&& Gfunc, TCallableS&& Sfunc);
+}
 
 
-	// ==============================
-	// gluon stuff
-	// ==============================
 
-	namespace
-	{
-		inline constexpr size_t N_random_matrices = 50;
-		inline constexpr double eps_su3 = 0.3;
-		
-		// give a lattice with 8 points and total size of 2fm, L/a=8 gives a=0.25fm
-		// 4d grid of length 8 for the sites
-		// each site has two directions for the links (1d can go right or left),
-		// but negative is same as positive from "previous" site,
-		// so each dimension adds a new positive direction each site has for links
-		inline constexpr size_t Lsize = 8;
-		inline constexpr size_t N_dim_grid = 4;
-		inline constexpr size_t N_dim_dirs = 4;
-		inline constexpr size_t grid_size = power<4>(Lsize);
-		inline constexpr size_t num_links = power<4>(Lsize)*N_dim_dirs;
-		inline constexpr std::array<size_t, N_dim_grid> grid_strides{
-			N_dim_dirs*power<3>(Lsize),
-			N_dim_dirs*power<2>(Lsize),
-			N_dim_dirs*power<1>(Lsize),
-			N_dim_dirs};
-		
-		inline constexpr double beta_mu0 = 5.5;
-		inline constexpr size_t N_hits = 10; // number of times to update a link before moving on (not = 1 unlike 1d)
-
-		inline constexpr double beta = 1.719;
-		inline constexpr double mu0 = 0.797;
-		inline constexpr double a_gluon = 0.25;
-		inline constexpr size_t smear_n = 4;
-		inline constexpr double smear_eps = 1./12.;
-
-		inline constexpr size_t DIM_T = 3;
-	}
-
+// ==============================
+// gluon/4D stuff
+// ==============================
+namespace lattice
+{
+	/*
+	 *  this struct essentially handles the conversion
+	 *  between {x,y,z,t}, which is looped over,
+	 *  and an index into the array of SU(3) matrices
+	 *  for the link variables
+	 *  it also has a few convenience methods for going from
+	 *  one site to another by some number of units
+	 *  along some specified direction
+	 */
 	struct Site final
 	{
 		size_t x{}, y{}, z{}, t{};
@@ -186,21 +147,20 @@ namespace lattice
 		Site plus(int amount, int mu) const;
 		Site minus(int amount, int mu) const;
 	};
-
-	struct SaveConfigurationOptions final
-	{
-		bool save{false};
-		std::string filename{};
-	};
 	
 	// returns the 8 gell-mann matrices (SU(3) algebra)
 	constexpr std::array<Mat3, 8> gell_mann();
 
-	// generates a random SU(3) matrix by exponentiating the algebra
+	/*
+	 *  generates a random SU(3) matrix by exponentiating the algebra
+	 *  eps is essentially an acceptance parameter
+	 *  lam are the gell_mann lambda matrices
+	 */
 	Mat3 random_su3(double eps, std::array<Mat3, 8> const& lam);
 
-	// generates them, 2nd function grabs one at random
+	// generates all SU(3) matrices
 	void generate_su3_matrices();
+	// returns a random SU(3) matrix from the pre-generated list
     Mat3 const& get_random_su3_matrix();
 
 	// ----- things to compute
@@ -250,6 +210,8 @@ namespace lattice
 template <typename TCallableS>
 void lattice::update(lattice::dvec& x, TCallableS&& S)
 {
+	using namespace consts;
+	
 	for (size_t j=0; j<N; ++j) {
 		auto oldx = x[j];
 		auto oldSj = S(j,x);
@@ -264,6 +226,9 @@ void lattice::update(lattice::dvec& x, TCallableS&& S)
 template <typename TCallableG, typename TCallableS>
 lattice::dvec2 lattice::MCaverage(TCallableG&& Gfunc, TCallableS&& Sfunc)
 {
+	using namespace consts;
+
+	
 	dvec x(N, 0.0);
 
 	for ([[maybe_unused]] size_t j=0; j<5*N_cor; ++j)
@@ -284,6 +249,8 @@ lattice::dvec2 lattice::MCaverage(TCallableG&& Gfunc, TCallableS&& Sfunc)
 template <typename TCallable>
 std::pair<lattice::dvec,lattice::dvec> lattice::mcaverage_gluon(TCallable&& updator)
 {
+	using namespace consts_gluon;
+	
 	[[maybe_unused]] static bool matrices_generated = (generate_su3_matrices(),true);
 	
 	// initialize to identity
@@ -311,12 +278,24 @@ std::pair<lattice::dvec,lattice::dvec> lattice::mcaverage_gluon(TCallable&& upda
 }
 
 
-// saves all configurations to disk to be loaded easier
+
 template <typename TCallable>
 void lattice::save_configurations(TCallable&& updator, std::filesystem::path const& file)
 {
+	using namespace consts_gluon;
+	
+	namespace fs = std::filesystem;
+	
 	if (file.empty())
 		throw std::runtime_error("need a filepath");
+	auto datafile_parent_path = file.parent_path();
+	if (!fs::exists(datafile_parent_path)) {
+		std::println("{} doesn't exist. creating it...", datafile_parent_path.string());
+		if (!fs::create_directory(datafile_parent_path)) {
+			std::println("{} doesn't exist. creating it...", datafile_parent_path.string());
+			throw std::runtime_error("failed to create the datafile directory");
+		}
+	}
 
 	[[maybe_unused]] static bool matrices_generated = (generate_su3_matrices(),true);
 
