@@ -1,0 +1,14 @@
+set terminal cairolatex standalone color
+
+set xlabel "x" offset 0,0.7
+set ylabel '$\left\langle x \left\vert e^{-HT} \right\vert x \right\rangle$'
+set xrange [0:2]
+set yrange [0:0.1]
+
+set output 'matrixelement.tex'
+plot 'matrixelement-exact.dat' w l lw 4 title 'exact', 'matrixelement-calced.dat' w p pt 7 ps 1 title 'calced'
+
+set ylabel '$\left\langle x \vert E_0 \right\rangle$'
+set yrange [0:1.0]
+set output 'wf.tex'
+plot 'wf-exact.dat' w l lw 4 title 'exact', 'wf-calced.dat' w p pt 7 ps 1 title 'calced'
