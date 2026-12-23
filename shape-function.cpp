@@ -6,8 +6,12 @@ using namespace gp;
 
 #include <gsl/gsl_sf_gamma.h>
 #include <gsl/gsl_integration.h>
+#include <gsl/gsl_interp.h>
+#include <gsl/gsl_spline.h>
+#include <gsl/gsl_errno.h>
 
 #include <print>
+namespace rv = std::views;
 
 namespace
 {
@@ -103,6 +107,50 @@ namespace
 		
 		return Snew;
 	}
+
+
+	std::vector<double> match_to_qcd(std::vector<double> const& S, double mu, double as)
+	{
+		double logfac = std::log(mu*mu/mb/mb);
+		double prefac = (1 + as*CF/PI2*(0.5*logfac*logfac - 1.5*logfac + PI2/12.0 - 2.0));
+		return S | std::views::transform([prefac](double s){ return prefac*s; }) | std::ranges::to<std::vector>();
+	}
+
+	std::vector<double> qcdsf_mass_evolve(std::vector<double> const& S, std::vector<double> const& yvals, double mu0, double mu, double as_mu0)
+	{
+		gsl_spline* spline = gsl_spline_alloc(gsl_interp_linear, S.size());
+		gsl_spline_init(spline, yvals.data(), S.data(), S.size());
+		gsl_interp_accel* accel = gsl_interp_accel_alloc();
+
+		double L = std::log(mu/mu0);
+		double R = L;
+		double prefac = (mu/mu0)*(1.0 + as_mu0*CF/PI_2*(2.0*R*R-4.0*L*R+3.0*R));
+
+		std::vector<double> SQCD_new(S.size());
+
+		auto idxs = rv::iota(size_t{0}) | rv::take(S.size());
+		for (auto [i,_y] : std::views::enumerate(yvals)) {
+			double y = 1.0 - (mu/mu0)*(1.0-_y);
+			double res{};
+			int err = gsl_spline_eval_e(spline, y, accel, &res);
+			if (err) {
+				std::println("found gsl error: '{}'", gsl_strerror(err));
+			}
+			SQCD_new[i] = prefac*res;
+			
+		}
+	    
+		gsl_interp_accel_free(accel);
+		gsl_spline_free(spline);
+		
+
+		return SQCD_new;
+	}
+
+	std::vector<double> qcdsf_energy_evolve(std::vector<double> const& S, std::vector<double> const& yvals, double mu0, double mu, double as_mu0)
+	{
+		
+	}
 }
 
 
@@ -134,16 +182,27 @@ int main()
 		rv::take(count) |
 		rv::transform([&](size_t i){ return min + (max-min)*i/(count-1); }) |
 		std::ranges::to<std::vector>();
-	auto omegavals = yvals | rv::transform([&](double y){ return (1.0-y)*mB; }) |
+	auto omegavals =
+		yvals |
+		rv::transform([&](double y){ return (1.0-y)*mB; }) |
 		std::ranges::to<std::vector>();
-	auto Svals = omegavals | rv::transform([&](double omega){ return mB*ShatHQET(omega); }) | std::ranges::to<std::vector>();
+	auto Svals =
+		omegavals |
+		rv::transform([&](double omega){ return mB*ShatHQET(omega); }) |
+		std::ranges::to<std::vector>();
+	
 	auto Snewvals = evolve(omegavals, Svals, mui, as_mui, mb, as_mb) | rv::transform([&](double val){ return mB*val; }) | std::ranges::to<std::vector>();
+	auto QCDSF = match_to_qcd(Snewvals, mb, as_mb);
+	auto QCDSF_mass_evolved = qcdsf_mass_evolve(QCDSF, yvals, mb, mc, as_mc);
+	auto QCDSF_energy_evolved = qcdsf_energy_evolve(QCDSF_mass_evolved, yvals, mb, mc, as_mc);
 	
 	Plotter plotter;
 	plotter
 		.set_title("ShatHQET at mu=1.5")
 		.plot(yvals, Svals, "mu=1.5")
 		.plot(yvals, Snewvals, "evolved mu=mb")
+		.plot(yvals, QCDSF, "matched QCD")
+		.plot(yvals, QCDSF_mass_evolved, "evolved QCD")
 		.save("plot.pdf");
 	
 }
